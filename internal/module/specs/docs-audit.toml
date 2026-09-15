@@ -1,0 +1,33 @@
+id = "docs-audit"
+name = "Docs audit"
+description = "Do the docs still tell the truth? Every checkable claim in the READMEs and guides verified against the code, with a delta since the last audit."
+kind = "markdown"
+category = "Staying current"
+weight = 7
+enabled = true
+feeds = ["prior:docs-audit", "sinceprior:docs-audit"]
+
+prompt = '''
+Audit the documentation of {{.ProjectName}} against its code: find the claims that have gone stale.
+
+Previous audit (injected; may say none exists yet):
+
+{{.Feeds.prior_docs_audit}}
+
+The changes since that audit, also computed for you (its baseline commit → the working tree, uncommitted work included):
+
+{{.Feeds.sinceprior_docs_audit}}
+
+This diff dates the delta as evidence, not inference: a claim whose doc file AND cited code the diff does not touch carries the same verdict it deserved at the baseline; a claim in a doc hunk the diff adds is new; a fixed verdict needs the fixing hunk (doc or code) visible here. If the feed says the baseline commit is unreachable, date by inference and say so.
+
+Scope: README(s), CONTRIBUTING, and any docs/ or guide files — human-written documentation. Skip generated files; code comments are out of scope.
+
+Collect the CHECKABLE claims — statements the repository itself can confirm or refute: commands and build/make targets, file paths and directory layouts, flags/env vars/config keys, named functions/types, counts ("ships 12 connectors", "three layers"), version numbers, CI behavior, stated defaults and limits. Opinions, roadmaps, and external URLs are not checkable here — do not fetch anything; list external claims only if the docs state something about THIS repo that contradicts it.
+
+1. **Verdicts** — a table of the claims checked: the claim (quoted or tightly paraphrased), where it is made (doc file:line), verdict — `ok` / `stale` / `unverifiable` — and for every verdict the evidence (code file:line for ok/stale, the reason for unverifiable). Verify each claim by opening the code it names, not by pattern-matching plausibility. If the docs are large, check every claim you can and state the total claims you collected, how many you checked, and how many you did not get to — a partial audit labelled partial is fine; a partial audit presented as complete is not.
+2. **Stale claims** — each `stale` verdict expanded: what the doc says, what the code actually does, and the smallest edit that makes the doc true again.
+3. **Delta** — versus the previous audit: fixed (was stale, doc or code changed so it now holds — re-verify, do not assume), still stale, newly stale, and no-longer-present (the claim was removed from the docs; removal is not a fix, say which happened). And a prior verdict you now find was wrong — the claim was never stale, or the cited doc line never said that — is a prior-audit error: say so, rather than counting it as fixed and fabricating a repair that never happened. Skip this section if there is no prior audit.
+4. **Coverage note** — which doc files you audited, which you skipped, and why.
+
+A doc that says something the code does not do is a bug. But so is a false accusation: when in doubt whether a claim is stale, re-read the code it cites before ruling, and prefer `unverifiable` with a stated reason over a guess.
+'''

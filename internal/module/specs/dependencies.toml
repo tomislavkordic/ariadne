@@ -1,0 +1,21 @@
+id = "dependencies"
+name = "Dependencies & supply chain"
+description = "The external dependency surface: what the project is built on, which deps carry risk, and the license picture — read from manifests and lockfiles."
+kind = "markdown"
+category = "Architecture"
+weight = 5
+enabled = true
+
+prompt = '''
+Map the external dependency surface of {{.ProjectName}} — everything the code is built ON. (How the code depends on itself is the import graph; this is the outside world it pulls in.)
+
+Read the real sources: manifests (go.mod, package.json, pyproject.toml / requirements.txt, Cargo.toml, Gemfile, pom.xml, …) and their lockfiles (go.sum, package-lock.json / yarn.lock / pnpm-lock.yaml, poetry.lock, Cargo.lock, …). The lockfile is the truth about what actually resolves; the manifest states intent.
+
+1. **Direct dependencies** — table: dependency, version (or constraint), what it provides here (inferred from how it's imported/used, with a path), and scope (runtime / dev / test / build). Group by ecosystem if the repo is polyglot. Don't list transitive deps here — name one only where it matters. Open the table with its completeness: "complete — N direct dependencies, from <the manifest section(s) you enumerated>". A repo with no external dependencies is a finding, not a failure — state it and let the report run short.
+2. **Version discipline** — pinned (lockfile committed, exact resolutions) or floating (open ranges, no lock)? Name the lockfile(s) you found, or state that none is committed. Flag anything unpinned that reaches production code.
+3. **Risk read** — the dependencies that warrant a second look: notably old or unmaintained-looking, heavy for what they do, single-maintainer / low-trust, redundant (two libs doing one job), or a small direct dep dragging a large transitive tree. Judge as a senior engineer and justify each call in one line. Keep two evidence classes apart: redundancy, heaviness, and transitive weight are readable from this repo — state them as findings; maintenance status, maintainer counts, and "what version is current" are outside-world facts you cannot check from here — where you flag those, mark them UNVERIFIED (training knowledge, dated).
+4. **Licenses** — the license of each significant dependency where you can read it from package metadata, and any copyleft or unusual license that matters for a project that ships or redistributes. If a license isn't determinable from the repo, say so — never guess one. The evidence rule from the risk read applies here too: a license read from files in this repo (a vendored LICENSE, package metadata on disk) is a finding; one you know from training but cannot read here is UNVERIFIED — mark it so and date it, never present it as read.
+5. **Footprint** — the shape of the tree: the direct count from section 1; the transitive count only as entries counted from the lockfile, naming the file — otherwise describe the tree in words ("a dozen small leaves", "one framework pulling most of the lock"); the heaviest subtrees; and whether the dependency load fits the project's ambitions.
+
+Read-only, static analysis: you cannot run `npm audit` / `govulncheck` / `pip-audit`, so this is a dependency *inventory and risk read*, not a live vulnerability scan — say so, and point to the project's own audit tooling if CI runs any. Mark any fact you did not read here UNVERIFIED, and never invent a version or license.
+'''

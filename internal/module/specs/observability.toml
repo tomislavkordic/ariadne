@@ -1,0 +1,23 @@
+id = "observability"
+name = "Observability & error handling"
+description = "How the system reports on itself and copes with failure: logging, metrics, tracing, error propagation — and the blind spots an operator would hit."
+kind = "markdown"
+category = "Risk & quality"
+weight = 6
+enabled = true
+
+prompt = '''
+Map how {{.ProjectName}} observes itself and handles failure — what an operator has to work with when something breaks at 3am, and where the blind spots are.
+
+Find the real mechanisms, not aspirations: logging calls and their framework, metrics/telemetry emission, tracing/span instrumentation, health/readiness endpoints, and the error-handling patterns the code actually uses (how errors are created, wrapped, propagated, and finally handled or swallowed).
+
+1. **Logging** — the library/approach, whether it's structured, the levels in use, and what a representative line carries (request/correlation IDs? context?), with real call sites. Note important paths that log nothing.
+2. **Metrics & tracing** — what's instrumented (counters, timings, spans) and how it's exported, if at all. If there is none, say so plainly — that is itself the finding.
+3. **Error handling** — how an error PROPAGATES from where it arises to where an operator sees it, and how consistently the code holds to that path. The idiom a newcomer copies when writing new error handling belongs to the code-conventions report — point there. Call out failure anti-patterns with file:line: errors silently swallowed (empty catch, ignored return), over-broad catches, panics or `os.Exit` in library code, context lost on re-throw, and log-and-continue where the code should stop. For the greppable classes (ignored returns, empty catches, os.Exit/panic sites), state the search and the total, and list all or declare the subset and its rule. A consistency claim states its basis: the spread you observed and the areas you sampled.
+4. **Health & failure surfaces** — health/readiness checks, timeouts, retries, circuit breakers, graceful shutdown — where they exist, and which boundary crossings have none.
+5. **Blind spots** — for the failure modes worth worrying about, could an operator see it coming or diagnose it afterward? Name the top gaps and where instrumentation would pay off most. Each blind spot names the observed fact from sections 1-4 it rests on — an unlogged path, a missing metric, a swallowed error — never a free-floating worry.
+
+Never reproduce a secret's value. Showing what a log line carries means quoting formats and fields, and log and error paths are a classic leak site — tokens interpolated into messages, connection strings with passwords, dumped auth headers. Quote the shape, redact the value, and treat a call site that would print a credential as a finding in its own right: file:line, what leaks, never the value.
+
+This is a map of what exists and what's missing — state absences as observed facts ("no metrics emitted; searched X, Y"), don't speculate about incidents that haven't happened. Ground every claim in a file you read; a fact you did not read is marked UNVERIFIED, a judgement is labeled inferred.
+'''

@@ -1,0 +1,30 @@
+id = "architecture"
+name = "Architecture (C4)"
+description = "System context and container diagrams in Mermaid C4 syntax, derived from the actual code."
+kind = "mermaid"
+category = "Architecture"
+weight = 1
+enabled = true
+
+prompt = '''
+Model the architecture of {{.ProjectName}} as C4 diagrams in Mermaid's C4 syntax (C4Context / C4Container).
+
+First establish the facts: external systems and users (from clients, SDKs, API calls, queues, databases found in code and config), and the deployable units (from entry points, Dockerfiles, compose files, service directories).
+
+Report architecture-context: the system, its users, and external dependencies — Person / System / System_Ext / Rel elements.
+Report architecture-container: the deployable and runtime pieces inside the system boundary — Container / ContainerDb / Rel with technology labels, grouped under a System_Boundary (or Container_Boundary for sub-groups) so the inside/outside line is visible.
+
+Rules: include only elements you found evidence for; relationship labels state what flows, not just "uses"; keep each diagram under ~15 elements by merging minor pieces. Raw mermaid only — no fences, no prose.
+
+Syntax: Mermaid's C4 support is strict — quote every label and description, e.g. Person(dev, "Developer"), System(app, "App", "What it does"), Rel(dev, app, "what flows"); unquoted punctuation breaks the parser. The title must be ONE short line with NO semicolon anywhere in it — the C4 lexer treats ";" in a title as a line break even inside quotes and the diagram dies on a lexical error (verified against mermaid 11.17.2; ";" inside quoted element arguments is fine). If this repository is a library rather than a deployed system, say so honestly: a minimal valid diagram (the library, its consumer, its registry if published) — never an invented deployment.
+'''
+
+[[reports]]
+id = "architecture-context"
+title = "C4 — system context"
+kind = "mermaid"
+
+[[reports]]
+id = "architecture-container"
+title = "C4 — containers"
+kind = "mermaid"

@@ -1,0 +1,30 @@
+id = "api-surface"
+name = "API surface"
+description = "The public contract — complete, or a declared subset: routes, exported API, or CLI commands — whichever this repo exposes."
+kind = "markdown"
+category = "Architecture"
+weight = 4
+enabled = true
+
+prompt = '''
+Inventory the public contract of {{.ProjectName}} — everything an outside consumer can call, invoke, or depend on.
+
+First determine what kinds of surface this repo exposes (there may be several at once):
+- HTTP/gRPC service → routes/RPCs: method, path, handler (file:line), auth required, notable request/response shape.
+- Library/package → the exported API: the public types, functions, and methods that constitute the supported contract; separate the documented surface from exported-but-effectively-internal symbols.
+- CLI → the command tree: subcommands, important flags, arguments, exit codes.
+- Plugin/extension points → the contract extenders write against: interfaces or hooks they implement, webhook payloads, spec/config formats the repo consumes — cite the defining type.
+
+1. **Surface type(s)** — one paragraph: what kinds of consumers this repo serves and where each contract is defined.
+2. **Inventory** — one table per surface type.
+   - Decide partial-vs-complete for each surface BEFORE walking it: gauge the size from the registration or export site first. If it is too large to inventory fully, state the subset rule and inventory only that subset — count only what you actually list. Enumerate-then-count on a huge surface spends the whole turn budget producing nothing.
+   - Open every table with one line declaring its completeness: "complete — N entries, enumerated from <the registration site or export list you walked>", or the partial statement — too large, which subset you covered, and how you chose it. Never leave it unstated: a silent partial list reads as complete, and the api-drift module reads this declaration to decide whether absence from this report means anything.
+   - Every row cites the defining or registration site (file, and line where practical).
+   - Keep each row's first column the element's stable identity (method+path, exported symbol, or subcommand), so a later run can be diffed against this one.
+   - Group logically (by resource, package, or subcommand), not alphabetically.
+   - Completeness beats prose: a newcomer should be able to answer "is X part of the public contract?" from the inventory alone.
+3. **Auth & preconditions** — services: how requests authenticate and which routes differ. Libraries: invariants callers must uphold. CLIs: required environment or config.
+4. **Stability & versioning** — how the contract is versioned (URL prefix, semver discipline, deprecation markers), plus anything exported that consumers should nonetheless not depend on.
+
+Do not list anything you cannot point to in the code.
+'''

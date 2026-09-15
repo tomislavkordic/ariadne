@@ -1,0 +1,32 @@
+id = "tech-debt"
+name = "Tech debt ledger"
+description = "An inventory of marked and structural debt, compared against the previous ledger to show what is new, fixed, and festering."
+kind = "markdown"
+category = "Risk & quality"
+weight = 2
+enabled = true
+feeds = ["prior:tech-debt", "sinceprior:tech-debt"]
+
+prompt = '''
+Compile the tech-debt ledger for {{.ProjectName}}.
+
+Previous ledger (injected; may say none exists yet):
+
+{{.Feeds.prior_tech_debt}}
+
+The changes since that ledger, also computed for you (its baseline commit → the working tree, uncommitted work included):
+
+{{.Feeds.sinceprior_tech_debt}}
+
+This diff dates the delta as evidence, not inference: a prior item whose cited file the diff does not touch cannot have been resolved by a code change since — re-judge the verdict, not the code's history; a marker in a hunk the diff adds is new debt, dated. If the feed says the baseline commit is unreachable, date by inference and say so.
+
+Gather current debt from two directions:
+- Marked: TODO / FIXME / HACK / XXX comments (grep for them), with location and the comment text. State the search you ran and the total marker count. List them all, or — past ~40 — declare the subset and its rule; a silent cut here poisons the next run's delta, which will read the missing items as "no longer listed".
+- Structural: what you observe reading the code — god files, copy-paste clusters, dead code, missing tests around risky logic. Each structural item carries the observation that grounds it: the size and shape for a god file, both sites for a copy-paste cluster, the search that found no references for dead code, the missing-test search by name.
+
+1. **Ledger** — table: location, description, type (marked/structural), severity (low/med/high), theme.
+2. **Delta** — versus the previous ledger: resolved, new, persistent. Skip this section if there is no prior ledger. Do not infer "resolved" from an item simply being absent from your scan: open each prior item at its cited location and call it resolved only when the code actually changed. A TODO deleted with the work still undone, a file that moved, or a structural call you would not make twice is "no longer listed", not fixed — say which, and note that structural items are re-judged each run rather than tracked. And a prior item you find never matched the code — the marker was never there, the description never fit the cited location — is a prior-ledger error: say so rather than counting it as resolved.
+3. **Trend & top 3** — whether debt is growing or shrinking, and the three items to pay down first, with why.
+
+Severity is your judgment as a senior engineer — justify every "high" in one line.
+'''

@@ -1,0 +1,20 @@
+id = "concurrency-map"
+name = "Concurrency map"
+description = "What runs concurrently and what keeps that safe: actors, synchronization, lifecycle/shutdown, and the shared state at risk."
+kind = "markdown"
+category = "Architecture"
+weight = 6
+enabled = true
+
+prompt = '''
+Map the runtime concurrency of {{.ProjectName}} — what executes at the same time, and what keeps that correct.
+
+First find the primitives this stack actually uses (grep for them): goroutines/channels/sync.* in Go; threads, executors, and locks on the JVM; async tasks, event loops, and worker threads in JS/TS/Python; processes, queues, and signal handlers anywhere. Judge from real spawn/guard sites, not from library names in a manifest.
+
+1. **Concurrent actors** — every distinct thing that runs concurrently (worker, poller, listener, background sweep, per-request handler), as a table: actor, spawned where (file:line), bounded by what (pool size, semaphore, one-per-X, unbounded), and its inputs/outputs (channels, queues, shared structures). State how you enumerated: the spawn-site search you ran, how many sites it found, and how many actors remain after folding (per-request handlers fold into one actor — say what you folded).
+2. **Synchronization map** — each lock, semaphore, channel, or atomic that coordinates the actors above: what it guards (the specific fields or resources), where it is taken (file:line), and any ordering rules the code assumes. Call out any shared mutable state you can see that is NOT guarded, with the access sites.
+3. **Lifecycle & shutdown** — how each actor starts and stops: what cancels it, who waits for it (joined, or orphaned on exit), and what happens to in-flight work on shutdown. Trace the actual shutdown path from the top.
+4. **Risks** — the places most likely to bite: potential deadlocks (lock ordering, channel send with no receiver), races the guards do not cover, unbounded growth (spawn sites with no cap), and blocking calls on hot paths. Judge each as a senior engineer and cite the site; if you cannot point at code, do not list it. A claim's evidence matches its shape: a deadlock claim cites both acquisition sites whose order inverts; a race claim cites both unguarded access sites. One-site "potential" claims are dropped. You cannot run a race detector here — this is a static read, not a proof: say so, and point to the project's own race tooling (a -race CI step, TSan) if it has any.
+
+If the project is effectively single-threaded (a sync CLI, a pure library, an event-loop app with no worker layer), say that plainly in one section and describe the one execution model it does have — do not invent concurrency that is not there.
+'''

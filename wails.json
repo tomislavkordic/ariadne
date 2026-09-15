@@ -1,0 +1,16 @@
+{
+  "$schema": "https://wails.io/schemas/config.v2.json",
+  "name": "Ariadne",
+  "outputfilename": "Ariadne",
+  "frontend:install": "npm install",
+  "frontend:build": "npm run build",
+  "frontend:dev:watcher": "npm run dev",
+  "frontend:dev:serverUrl": "auto",
+  "author": {
+    "name": "Tomislav Kordić",
+    "email": "tomislavkordic91@gmail.com"
+  },
+  "info": {
+    "productVersion": "0.9.0"
+  }
+}

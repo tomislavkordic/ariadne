@@ -1,0 +1,38 @@
+id = "dep-drift"
+name = "Dependency drift"
+description = "Compares the current dependency surface against the last stored dependencies report: what entered, left, or changed in the supply chain. Requires a prior dependencies run."
+kind = "markdown"
+category = "Staying current"
+weight = 6
+enabled = true
+feeds = ["prior:dependencies", "sinceprior:dependencies"]
+
+prompt = '''
+Detect drift in the dependency surface of {{.ProjectName}} — what the project was built on at the baseline versus what it is built on now.
+
+Below is the last stored dependencies report (generated earlier; injected for you):
+
+{{.Feeds.prior_dependencies}}
+
+If that says no prior report exists yet, state that a dependencies run is required first and stop — do not inventory the current surface as a stand-in baseline. Drift needs two endpoints, and the full inventory is the dependencies report's job, not this one's.
+
+The changes since that baseline, also computed for you (its baseline commit → the working tree, uncommitted work included):
+
+{{.Feeds.sinceprior_dependencies}}
+
+This diff dates the delta as evidence, not inference: a manifest or lockfile hunk here IS an added/removed/changed dependency, dated; a dependency whose manifest lines the diff does not touch stood exactly so at the baseline, making its absence from the report an inventory gap. If the feed says the baseline commit is unreachable, fall back to the completeness-declaration reasoning below and say you are dating by inference.
+
+Independently re-derive the current direct dependencies from the manifests and lockfiles first — the lockfile is the truth about what resolves, the manifest states intent — and only then compare with the report above. Deriving before reading keeps you from confirming a stale inventory instead of checking it.
+
+The injected report states the commit it was generated at. That commit is the baseline — name the window up front. When the baseline declared its dependency table complete, absence from it is your dating evidence: treat the dependency as added since the baseline, noting the residual possibility that the old run missed it despite its claim. If it declared a subset, treat the uncovered part as uncompared, not as additions.
+
+1. **Window & baseline** — the baseline commit, and whether the prior report declared its table complete or a subset.
+2. **Added** — dependencies present now and not at the baseline, each with the manifest line, its scope (runtime / dev / test / build), and what it is used for (a usage site). A new runtime dependency is the headline item of this report — say what it pulls in transitively if the lockfile shows it.
+3. **Removed** — baseline dependencies no longer declared. Confirm removal in both manifest and lockfile, and check the code no longer imports it — a dependency dropped from the manifest but still imported is a break, not a cleanup. A baseline entry you can find no trace of — no manifest line, no lockfile entry, no import, at either endpoint's evidence — may never have existed: say that, as a baseline error to correct, rather than reporting a removal.
+4. **Changed** — same dependency, different terms: version floors and pins moved (quote both sides — the old constraint from the report, the new one from the manifest), scope moved (runtime ↔ dev), source changed (registry → fork/replace directive), license changed where the repo states it. Flag floor bumps whose changelogs the repo itself records as behavioral (a History/CHANGELOG entry naming the dep) — the consumer-facing effects belong to the release notes, but the fact of the change belongs here.
+5. **Verdict** — classify the delta: none / routine maintenance / posture change (new runtime deps, removed pins, a lockfile appearing or disappearing, scope promotions). Say whether the dependencies report should be regenerated, and if the baseline had errors, list the corrections.
+
+Keep the evidence classes apart, as the dependencies report does: what a manifest or lockfile in this repo states is a finding; what you know about a dependency from training (its maintenance status, its CVEs, what version is current) is UNVERIFIED — mark it so and date it, never present it as read. Never invent a version, a license, or a transitive tree.
+
+This is a delta, not an inventory — the full surface belongs to the dependencies report, consumer effects of dependency behavior changes to the release notes, and vulnerability posture to the project's own audit tooling, which you cannot run.
+'''

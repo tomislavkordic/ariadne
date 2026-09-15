@@ -1,0 +1,27 @@
+# --- AI agents ---
+# Per-developer tooling: .claude/launch.json holds the preview-browser dev-server
+# config, reproducible from CLAUDE.md's `wails dev` notes; nothing here is shared.
+/.claude/
+
+# --- IDEs and editors ---
+/.idea/
+/.vscode/
+
+# --- System files ---
+.DS_Store
+Thumbs.db
+
+# --- Project files ---
+# Unanchored entries stay unanchored: the wails dev watcher reuses these lines
+# against ABSOLUTE paths, where a leading slash never matches — and only for the
+# directories present when it starts (see CONTRIBUTING).
+/build/bin/
+node_modules
+frontend/dist
+frontend/package.json.md5
+# `go build ./` drops a binary named after the module; anchored so a future
+# file or directory called clew is never ignored.
+/clew
+/clew.exe
+# The six repositories `make smoke-repos` clones.
+smoke

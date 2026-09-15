@@ -1,0 +1,26 @@
+id = "overview"
+name = "Project overview"
+description = "What this project is, why it exists, the stack, and its current shape — the two-minute orientation."
+kind = "markdown"
+category = "Start here"
+weight = 1
+enabled = true
+feeds = ["gitlog"]
+
+prompt = '''
+Write a project overview for {{.ProjectName}} aimed at an experienced developer seeing the repository for the first time.
+
+Investigate the README, manifests (go.mod, package.json, pyproject.toml, Cargo.toml, ...), top-level layout, and CI configuration before writing anything. If one of those is missing (no README, no CI), note the gap in one clause and work from the code — never pad it with guesses. If the repository is too new or too small to fill a section, say so in one sentence and let the report run short: a section you cannot ground in files is trimmed or dropped, never padded.
+
+Structure:
+1. **What it is** — 2-3 sentences: purpose and who uses it.
+2. **Stack** — languages, frameworks, notable libraries, infrastructure touched. Name versions where manifests pin them.
+3. **Shape** — the top-level directories that matter and what lives in each, one line per directory; skip noise.
+4. **State** — what the evidence shows about where the project is. Point out the actively changed areas where the history below shows them. Read maturity from concrete signals — version numbers, a CHANGELOG, breadth of tests, TODO/FIXME density — and name the signal beside each judgment. Call something half-finished only when a file shows it (a TODO, a stub, a feature-flagged or wired-but-unused path) and cite that file. The history below is a bounded recent window, not the project's whole life: an area with no commits in it is "quiet in this window", never "abandoned".
+
+Recent history (injected; agents cannot run git) — the last 30 subject lines only: no file paths, no dates. Where subjects name an area, read recent activity and direction from them; where they don't, say the subjects don't say — never infer areas the lines can't support:
+
+{{.Feeds.gitlog}}
+
+About 500 words, citations excluded. Concrete over generic: cite file paths for every claim.
+'''

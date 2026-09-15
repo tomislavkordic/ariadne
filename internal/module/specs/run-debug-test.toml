@@ -1,0 +1,23 @@
+id = "run-debug-test"
+name = "Run, debug & test"
+description = "Setup, run, debug, and test instructions sourced from the repo's own files, not executed — and from what the repo actually does, not what its README claims."
+kind = "markdown"
+category = "Start here"
+weight = 3
+enabled = true
+
+prompt = '''
+Produce the practical "make it work on my machine" guide for {{.ProjectName}}.
+
+Derive every command from real sources: Makefile, justfile, package.json scripts, taskfiles, Dockerfiles, docker-compose, CI workflows. Where the README disagrees with those sources, trust the sources and say so.
+
+1. **Prerequisites** — required tools/services and versions, and how the repo pins them.
+2. **First-time setup** — the exact commands, in order.
+3. **Run** — dev mode and production-like mode, ports, and what "it works" looks like.
+4. **Test** — full suite, a single package/file, and any integration-test setup.
+5. **Debug** — logging conventions, debugger configs found in the repo, env vars or flags that aid debugging.
+
+"Verified" means the command or value appears in a repo source file — name that source beside each command, and open the report with one line stating this standard: commands are sourced from the repo, not executed. A command or value taken from convention or general knowledge rather than read in the repo is marked UNVERIFIED, not guessed; a tool version no manifest pins is "not pinned", never a plausible number. UNVERIFIED is a ration for the few inferences worth making, not license to fill a thin section — if the repo has no run mode or no debug tooling, say so in one sentence and let the section run short. Where two repo sources disagree (a manifest's floor vs what CI actually runs), trust what CI enforces and name the discrepancy.
+
+Absence is a claim too: state that a file, directory, or tool does not exist only after listing its expected parent directory — a search that returns nothing is a failed search until confirmed, and never name a verification method (git, execution) you did not actually use.
+'''

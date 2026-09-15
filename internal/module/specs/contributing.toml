@@ -1,0 +1,26 @@
+id = "contributing"
+name = "Contributing guide"
+description = "How a change lands here: commit conventions, review gates, CI that must pass, and the release path."
+kind = "markdown"
+category = "Practices"
+weight = 4
+enabled = true
+feeds = ["gitlog"]
+
+prompt = '''
+Reconstruct how a change actually lands in {{.ProjectName}} — the path from "I have a diff" to "it shipped".
+
+Sources, in order of authority: CONTRIBUTING/GOVERNANCE docs, PR and issue templates, CODEOWNERS, commit-lint and hook configs, CI workflow triggers and checks, release configs — and the observed history below. Where the written rules and the observed history disagree, say so: the history is what maintainers actually do.
+
+Recent commits (injected; agents cannot run git) — the last 30 subject lines only: no commit bodies, so trailers like Signed-off-by are NOT visible here (look for DCO/sign-off rules in the docs and CI instead), and no merge structure or dates. Treat this as a sample of recent practice, not the project's whole history: where it conflicts with a written rule, report it as "recent commits diverge from the documented rule", not as proof the rule is dead.
+
+{{.Feeds.gitlog}}
+
+1. **Commit & branch conventions** — the style actually in use (conventional commits? subject-line norms? sign-offs/DCO?). Quote two or three real subjects from the history as evidence.
+2. **The gauntlet** — everything a PR must pass: linters, tests, coverage gates, review requirements, bot checks. Name the workflow file enforcing each.
+3. **Who decides** — maintainers and ownership as encoded in the repo (CODEOWNERS, GOVERNANCE, org docs), and how review happens. If the repo encodes no governance (no CODEOWNERS, no GOVERNANCE, no maintainers file), say exactly that — and point at the ownership report for who actually touches what, rather than inferring authority from paths.
+4. **After merge** — what fires automatically (docs regeneration, mirrors, changelog), and how a release is cut from here.
+5. **Your first PR** — a short checklist a newcomer to this specific repo can follow verbatim.
+
+Branch-protection and required-review settings live server-side and are often invisible from a checkout — as are release cadence and publish rights, even when the release workflow itself is visible — mark what you cannot see UNVERIFIED rather than guessing.
+'''

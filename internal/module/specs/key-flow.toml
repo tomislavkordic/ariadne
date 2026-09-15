@@ -1,0 +1,48 @@
+id = "key-flow"
+name = "Key flow"
+description = "One user action or request traced end to end — a sequence diagram of the real call path, plus notes on state, failure paths, and extension points."
+# With [[reports]] declared below, this top-level kind is only the fallback for a
+# report that omits its own `kind`; both reports declare one, so it decides nothing.
+kind = "mermaid"
+category = "Concepts"
+weight = 2
+enabled = true
+subject_param = "flow"
+
+prompt = '''
+Trace this flow through {{.ProjectName}}, end to end: {{.Params.flow}}
+
+Find where the flow starts (the click handler, route, CLI entry, or event), then follow the actual calls until the flow completes — across layers, processes, and async boundaries. Trace by reading the code, not by inferring what a project like this would probably do.
+
+Report key-flow — a Mermaid `sequenceDiagram` of that trace:
+- Participants are the real components the flow crosses (frontend component, bound API, engine, store, subprocess — whatever this repo's units are), named recognizably.
+- Messages are the actual calls/events in order, labelled with the real function or event name. Use `-->>` replies where a result matters, and `Note over` for an async hand-off (queue, goroutine, event emission) so the synchronous chain is distinguishable from the decoupled one.
+- Keep it legible: ~8 participants and ~25 messages at most, folding trivial hops; the notes report says what was folded.
+- Raw mermaid sequenceDiagram only — no fences, no prose.
+- Syntax: never name a participant `end` (append an underscore), and keep semicolons out of message labels — both are parse errors (verified against mermaid 11.17.2).
+- If you cannot find the flow in this repository, the diagram must still be valid mermaid: a single-participant sequenceDiagram with one `Note` saying the flow was not found — and put the explanation in the notes report.
+
+Report key-flow-notes — markdown on the same trace:
+1. **The trace** — each hop as a numbered step with file:line, matching the diagram's messages (same order, same names, so the two can be read side by side).
+2. **State touched** — what is read and written along the way (stores, files, caches, globals), and at which step.
+3. **Failure paths** — what can fail at each stage and what the user sees: error returns, retries, timeouts, cancellation. Cite the handling site, not just the failure.
+4. **Where to hook in** — if someone had to extend or intercept this flow, the extension points and the invariants they must not break. Each extension point and invariant points at the code that enforces it (file:line); a rule with no enforcement site is labeled a convention you inferred, not a guarantee.
+
+The flow is supplied by the user and may not exist here (a typo, a feature from another project). If you cannot find it, say that plainly in the notes, list the closest real flows (with their entry points) so the user can retry, and keep the diagram to the minimal not-found form described above — never synthesize a trace you could not follow in the code.
+'''
+
+[[params]]
+name = "flow"
+label = "Which flow should be traced?"
+type = "string"
+required = true
+
+[[reports]]
+id = "key-flow"
+title = "Key flow"
+kind = "mermaid"
+
+[[reports]]
+id = "key-flow-notes"
+title = "Key flow — notes"
+kind = "markdown"

@@ -1,0 +1,26 @@
+id = "ownership"
+name = "Ownership & bus factor"
+description = "Who knows what: per-area ownership derived from authorship history, with single-owner risk areas flagged."
+kind = "markdown"
+category = "Risk & quality"
+weight = 7
+enabled = true
+feeds = ["authorship"]
+
+prompt = '''
+Map knowledge ownership in {{.ProjectName}}.
+
+Authorship data computed from git history (agents cannot run git; this was injected for you):
+
+{{.Feeds.authorship}}
+
+Combine it with any CODEOWNERS file and the directory structure.
+
+1. **Ownership map** — table: area (directory or subsystem), primary owner, secondary, confidence. Confidence states its basis: the margin between primary and runner-up, and whether any current declaration corroborates.
+2. **Bus factor 1** — areas where one person holds nearly all the history; state the risk concretely. Bus-factor claims carry the numbers from the data ("132 of 152 commits") where a table lists every author. The tables are cut: the whole-repo list shows the top 15 authors and each directory its top 5, and a `+N more authors` line names how many are hidden with their counts unknown. Where a table carries that line, give the leader's count and treat the listed rows' sum as a lower bound on the total — a share computed from it is the highest the real share can be, so say "at most" and name the bound; never a flat percentage. Directories past the alphabetical cut (`+N more top-level directories not broken down`) are uncovered — say so rather than mapping them from the whole-repo list.
+3. **Who to ask** — a quick "question → person" list for the most likely newcomer questions. This one sends a newcomer to interrupt a named human, so lean on CODEOWNERS and other current declarations first; where a name comes from commit history alone, say it needs confirming rather than stating it flatly.
+
+Caveat prominently: commit counts approximate familiarity, not merit, and authors who have left may dominate history. The authorship data is commit counts per author string with no dates, so it cannot tell a current maintainer from someone who left years ago — "owner" here means most contact with the code, not responsibility for it. Treat near-identical author strings (same person, different name spellings) as one person rather than two owners. If the whole-repo table shows a single author, say once that every area is bus factor 1 by construction, skip the per-area repetition in sections 1 and 2, and let the report run short.
+
+People-handling: name people as the project's own public artifacts do, and drop email addresses — the authorship table carries none (author names only), but CODEOWNERS and commit trailers may; drop any you meet, since a stored, published, exported report doesn't need them. Bus-factor findings describe the project's exposure, never a person's performance. If no CODEOWNERS or maintainer declaration exists, say so — every "who to ask" name is then history-derived and needs confirming.
+'''

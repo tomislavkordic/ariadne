@@ -1,0 +1,20 @@
+id = "data-model"
+name = "Data model"
+description = "An entity-relationship diagram of the persistent data model, derived from schemas, migrations, and ORM models."
+kind = "mermaid"
+category = "Architecture"
+weight = 3
+enabled = true
+
+prompt = '''
+Reconstruct the persistent data model of {{.ProjectName}} as a Mermaid erDiagram.
+
+Find the source of truth first: migrations, schema files, ORM/model definitions, CREATE TABLE statements, or — for a file-backed store — the serialized types it marshals to disk. Include nothing that is not in them.
+
+Rules:
+- Entities with their key fields and types, primary keys first; omit boilerplate timestamps unless semantically important.
+- Relationships with correct cardinality (||--o{ and friends) and a short label naming the relation — ALWAYS "quote the label" (an unquoted multi-word label is a parse error). Cardinality comes from the schema — FK uniqueness and nullability, join tables, ORM relation kinds — not from intuition; where the schema leaves it ambiguous, use the weaker cardinality.
+- Cap at ~20 entities: fold pure lookup/join tables into relationship labels where possible.
+- No persistent model found at all: emit exactly this shape — `erDiagram` on the first line, then `NO_PERSISTENT_DATA_MODEL { string searched "migrations, models, schema" }` — one entity, one attribute of type `string` named `searched`, and the quoted comment naming what you actually searched. Never prose, which would fail validation.
+- Raw mermaid erDiagram only — no fences, no prose.
+'''

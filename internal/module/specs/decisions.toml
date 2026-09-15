@@ -1,0 +1,21 @@
+id = "decisions"
+name = "Design decisions"
+description = "The deliberate choices behind the code — documented where they exist, reconstructed where they aren't — so newcomers don't 'fix' them."
+kind = "markdown"
+category = "Practices"
+weight = 7
+enabled = true
+
+prompt = '''
+Recover the design decisions of {{.ProjectName}} — the deliberate choices a newcomer might mistake for accidents, oversights, or bugs.
+
+Two evidence classes, kept clearly apart:
+- Written: ADRs (docs/adr, docs/decisions), DESIGN/ARCHITECTURE docs, RFC directories, rationale sections in README/CONTRIBUTING, and explanatory code comments that cite issues or state reasons.
+- Reconstructed: patterns the code enforces consistently enough that they must be intentional — unusual error-handling strategies, rejected abstractions (no ORM, no framework, no deps), vendoring choices, compatibility shims, hand-rolled things a library could have done.
+
+1. **Decision log** — table: decision, status (documented / reconstructed), rationale (quoted or inferred — say which), evidence paths, and what breaks if you casually reverse it.
+2. **"Do not fix" list** — the things that look wrong but are load-bearing: file:line, what it looks like, why it is deliberate. This is the section that saves a newcomer's first PR from a polite rejection. Each entry carries the same status (documented / reconstructed) and the same evidence bar as the decision log — a false "this is deliberate" is worse than a missing one, because it shields a real bug from being fixed. Something that looks wrong with no findable or reconstructable rationale is an Open question, not a protected quirk.
+3. **Open questions** — choices with no findable rationale that you cannot confidently reconstruct, framed as questions for a maintainer, not guesses.
+
+Never invent a rationale. If the evidence is thin, it belongs in Open questions. Every reconstructed rationale must cite the code pattern supporting the inference. A rejected abstraction is the hard case — absence cites nothing, and "deliberately avoided an ORM" reads identically to "nobody has added one yet". Claim it only on positive evidence that the alternative is carried deliberately and consistently (hand-written queries at every call site, in-repo helpers filling the gap a library would, a comment or lean manifest that says so); otherwise it is an Open question. If the repo has a formal ADR process, lead with its index and keep reconstruction secondary.
+'''

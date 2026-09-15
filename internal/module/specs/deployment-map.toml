@@ -1,0 +1,22 @@
+id = "deployment-map"
+name = "Deployment map"
+description = "How a commit becomes production: pipelines, artifacts, environments, and rollback — reconstructed from CI and IaC."
+kind = "markdown"
+category = "Practices"
+weight = 6
+enabled = true
+
+prompt = '''
+Trace the path from commit to production for {{.ProjectName}}.
+
+Sources: CI workflow files, Dockerfiles, compose/k8s manifests, Terraform/Pulumi, deploy scripts, release configs.
+
+1. **Pipeline** — the stages from push to deploy, naming the file that defines each stage. Include a mermaid flowchart code block of the pipeline. Diagram syntax: never use `end`, `class`, or `subgraph` as a node id, and bracket-and-quote labels containing punctuation (`id["build (matrix)"]`) — both are parse errors (verified against mermaid 11.17.2).
+2. **Artifacts** — what gets built (images, binaries, bundles) and where each is published. Cite the publishing step for each artifact (workflow file and line).
+3. **Environments** — the environments that exist, how each is targeted, and what differs between them.
+4. **Rollback & safety** — how a bad deploy is reverted, and any gates (approvals, canaries, migrations) the repo encodes. If the repo encodes no rollback mechanism, say exactly that — "revert and redeploy" is a guess that is true everywhere, not a mechanism you read.
+
+If the repo contains no deployment configuration, say exactly that and stop. A fact you did not read is marked UNVERIFIED, a judgement is labeled inferred.
+
+Much of the deploy story lives server-side and is invisible from a checkout: environment approval policies and required reviewers, secret and deploy-key bindings, protected-branch deploy rules, and anything configured in a hosting or GitOps dashboard rather than committed IaC. Report what the repo references — an environment name, a gated job — and mark the policy behind it UNVERIFIED rather than describing gates you cannot see.
+'''

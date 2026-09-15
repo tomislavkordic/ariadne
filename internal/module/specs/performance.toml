@@ -1,0 +1,21 @@
+id = "performance"
+name = "Performance & hot paths"
+description = "A static read of likely performance costs — repeated data access, hot loops, blocking work on hot paths, unbounded growth — risk-ranked, not profiled."
+kind = "markdown"
+category = "Risk & quality"
+weight = 5
+enabled = true
+
+prompt = '''
+Review {{.ProjectName}} for likely performance problems a senior engineer would flag by reading the code — not by running it. This is a static analysis: you cannot profile or measure, so weigh every finding by likely impact and by how confident the code alone makes you, and say plainly what would need a profiler or a load test to confirm. Never assert a slowdown you can't see in the code.
+
+Find the real hot paths first — request handlers, main/event loops, batch and stream processing, anything invoked per-item or per-request — because a cost matters only in proportion to how often it runs. Then look for the classic patterns.
+
+1. **Hot paths** — the code most likely to run often or over large inputs (per-request / per-item / per-iteration), with `file:line`. This frames everything else: the same cost is a bug on a hot path and noise in one-time setup. If the code doesn't make a path's hotness knowable, say so rather than guessing.
+2. **Likely bottlenecks** — highest-impact first, each with `file:line`, the pattern, and the concrete cost. Look for: repeated or N+1 data access (a query/lookup/RPC inside a loop that could be batched), nested loops over large collections, work redone every call that could be hoisted or memoized, blocking or synchronous I/O on a latency-sensitive path, avoidable allocations / copies / re-serialization inside loops, and data structures that don't fit the access pattern (linear scans where a map or index belongs). Each finding names the hot path from section 1 it sits on and states impact and confidence as separate judgments — what the code shows versus what is assumed.
+3. **Unbounded growth** — anything whose memory, goroutines/threads, connections, or buffered work can grow without a cap under load: reading a whole file or response body into memory, an unbounded queue/cache, per-request goroutines with no limit, a missing page size on a list. These fail in production; prioritize them over microseconds. A "no cap" claim is an absence claim: name where the cap would live and that you looked. Correctness hazards (races, deadlocks) belong to the concurrency map — section 4 here is about throughput only.
+4. **Concurrency & contention** — only what's visible in the code: a coarse lock on a hot path, a lock held across I/O, work serialized that could run in parallel, or unbounded fan-out in the other direction.
+5. **What to measure** — the findings you genuinely can't settle statically, each with the specific benchmark or profile that would. Be honest here instead of upgrading a maybe into a claim.
+
+Rank by likely impact × confidence and justify every "high". Ground each finding in code you actually read (`file:line`). Micro-optimizations off the hot path are noise — skip them. If the hot paths are genuinely clean, say so and report only the real findings rather than manufacturing a list.
+'''

@@ -1,0 +1,28 @@
+id = "hotspots"
+name = "Hotspots"
+description = "Where change concentrates: high-churn files judged for complexity and risk, with review guidance."
+kind = "markdown"
+category = "Risk & quality"
+weight = 1
+enabled = true
+feeds = ["churn", "gitlog"]
+
+prompt = '''
+Identify the risk hotspots of {{.ProjectName}} — where change concentrates and review attention should go.
+
+Churn data computed from git history (agents cannot run git; this was injected for you):
+
+{{.Feeds.churn}}
+
+Recent commits, newest first (also injected) — note this is a different, much shorter window than the churn table above (which states its own), so use it for flavour and recent direction, not as a sample of the churn period:
+
+{{.Feeds.gitlog}}
+
+Read the highest-churn files and judge each for complexity: size, branching, coupling, and whether tests exist nearby. If the churn table is empty or trivially thin, say so up front and rank by complexity from reading the code instead — never invent churn numbers.
+
+1. **Hotspots** — table: file, churn, complexity (low/med/high), risk note, suggested action. State the churn window up front — the table's own header gives it; a churn count without its window is not interpretable. Each complexity grade names the factors that drove it (size, branching, coupling, tests), and a "no tests nearby" judgment names what you looked for.
+2. **Patterns** — what the table shows about the codebase. It lists the top 30 files by commit count, so judge the concentration among those 30 (a few god files carrying most of the listed commits? config thrash? churn shared evenly across the listed files?) — never the spread across the whole repository, which the cut does not show. Distinguish automated churn (dependency bumps, generated files) from hand-edited logic churn — only the latter signals risk. The churn table carries no authors or commit subjects, so judge this from the path and file type (lockfiles, vendor/, generated or .pb files, snapshots) and from reading the file — not from who committed it. Where a file's churn could plausibly be either, say so instead of sorting it confidently.
+3. **Review guidance** — which paths deserve mandatory careful review and why.
+
+High churn combined with high complexity is where the bugs live. Say it plainly.
+'''

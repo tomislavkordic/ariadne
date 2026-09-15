@@ -1,0 +1,46 @@
+id = "release-notes"
+name = "Release notes"
+description = "Draft user-facing release notes for a version range (tag to tag) — grouped changes, with breaking changes and upgrade notes called out."
+kind = "markdown"
+category = "Staying current"
+weight = 2
+enabled = true
+subject_param = "to"
+subject_from = "refs"
+feeds = ["diff"]
+
+prompt = '''
+Draft release notes for {{.ProjectName}} covering everything that changed between {{.Refs.from}} and {{.Refs.to}}. Write for the people who *consume* this project — users, operators, integrators — not for its maintainers: say what changed for them and why it matters, not how the code was refactored.
+
+The diff and commit log for the range, computed for you (agents cannot run git):
+
+{{.Feeds.diff}}
+
+Read the surrounding files whenever a change's user-facing effect isn't clear from the diff alone. Base the notes on what the code actually does now, not only on what the commit messages claim.
+
+Check the range before you trust it. If the diff carries a truncation note (a cut body, or "+N more" on the commit log or diffstat), you are not seeing the whole release: say so at the top, name what you reviewed, and do NOT conclude there are no breaking changes from a partial diff — an unreported break is the one mistake in these notes that hurts a consumer. If the endpoints are not release tags (the default range starts at your last generated report, not at a release), label the notes a draft over that commit range rather than a released version. If the range contains no commits, say exactly that and stop.
+
+Structure the notes as:
+
+- **Highlights** — the 1–3 changes that matter most this release, a sentence each. Skip if the range is small.
+- **⚠ Breaking changes** — anything that forces a consumer to change how they use the project: removed or renamed APIs, flags, config keys, or endpoints; changed defaults; changed behavior they relied on. For each, state what broke and the migration step. Omit this section only if there are genuinely none. A breaking claim is two-sided — cite the old and the new value or site from the diff — and a removal's migration advice waits until you have confirmed nothing in the range re-adds or renames it elsewhere.
+- **Added** — new features, APIs, flags, options.
+- **Changed** — behavior changes that aren't breaking.
+- **Fixed** — bug fixes, each with the symptom a user would have seen.
+- **Deprecated / Removed** — what's on the way out, with the replacement.
+- **Upgrade notes** — what a consumer must actually do to move to this version (migrations, config changes, newly required settings). Omit if the upgrade is a drop-in.
+
+Group by what changed for the consumer, not by file or commit: merge many commits into one note when they add up to a single user-facing change, and drop pure-internal churn (refactors, test-only changes, formatting, dependency bumps with no visible effect) unless it changes observable behavior. Use plain language and the project's real names for things — flags, endpoints, types — with a `file:line` only where it helps a reader find the surface. If nothing in the range is user-facing, say so plainly rather than inventing entries. State the tally: how many commits the range held and how many the notes fold away as internal. If the repo maintains its own changelog covering this range, read it as one more claims-source and verify it against the code like any other claim.
+'''
+
+[[params]]
+name = "from"
+label = "From ref (previous release tag, or the last report's commit)"
+type = "ref"
+default = "@last-report"
+
+[[params]]
+name = "to"
+label = "To ref"
+type = "ref"
+default = "HEAD"

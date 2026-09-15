@@ -1,0 +1,38 @@
+id = "api-drift"
+name = "API drift"
+description = "Compares the current public contract against the last stored API surface report: what was added, removed, or changed — and which of it breaks consumers. Requires a prior api-surface run."
+kind = "markdown"
+category = "Staying current"
+weight = 5
+enabled = true
+feeds = ["prior:api-surface", "sinceprior:api-surface"]
+
+prompt = '''
+Detect drift in the public contract of {{.ProjectName}} — what consumers could call at the baseline versus what they can call now.
+
+Below is the last stored API surface report (generated earlier; injected for you):
+
+{{.Feeds.prior_api_surface}}
+
+If that says no prior report exists yet, state that an api-surface run is required first and stop — do not inventory the current surface as a stand-in baseline. Drift needs two endpoints, and the full contract is the api-surface report's job, not this one's.
+
+The changes since that baseline, also computed for you (the baseline commit → the working tree, uncommitted work included):
+
+{{.Feeds.sinceprior_api_surface}}
+
+This diff is your dating evidence — prefer it to inference: a route or symbol whose defining files the diff does not touch existed at the baseline, so its absence from the report is an inventory gap; one the diff introduces is added since. The completeness-declaration reasoning below remains your evidence where the diff is unavailable — if the feed says the baseline commit is unreachable, say you are dating by inference.
+
+Independently re-derive the current public surface from the code first — routes/RPCs, exported API, CLI commands and flags, extension points — and only then compare it with the report above. Deriving before reading keeps you from confirming a stale inventory instead of checking it.
+
+The injected report states the commit it was generated at. That commit is the baseline, and the drift you are reporting is what happened between it and the working tree now — name that window up front. Use it to tell two different findings apart: something present now and absent from the report is new surface only if the code added it after that commit; if it was already there at the baseline, the prior report simply missed it, which is a gap in the old inventory rather than a change to the contract. Say which one each item is.
+
+1. **Window & baseline** — the baseline commit, and whether the prior report declared its inventory complete or partial. If it said it covered only a subset of a large surface, absence from it proves nothing — treat that surface as uncompared rather than as additions, and say so. When the baseline declared an inventory complete, absence from it is your dating evidence: treat the item as added since the baseline, noting the residual possibility that the old run missed it despite its claim.
+2. **Added** — public surface that exists now and did not at the baseline, with file:line. Additive by default; flag anything whose addition changes existing behavior (a new required parameter, a new default, a changed dispatch order).
+3. **Removed** — surface the prior report lists that consumers can no longer reach: gone, renamed (name the replacement), or moved. Cite where it used to be documented and confirm its absence in the code today. A baseline entry you can find no trace of — no route, no handler, no test, no doc — may never have existed: say that, as a baseline error to correct, rather than reporting a removal and inventing migration advice for it.
+4. **Changed** — same name, different contract: signatures and parameters, request/response shape, defaults, auth or permission requirements, error and return semantics, exit codes.
+5. **Verdict** — classify the delta as none / additive only / breaking. For each breaking item, state what a consumer must do to adapt. Compare it against the version discipline the prior report recorded (semver, URL prefix, deprecation policy) and say whether this delta fits it, and whether the api-surface report should be regenerated.
+
+Respect the prior report's own distinctions. It separates the supported contract from symbols that are merely exported and not meant to be depended on: a change to the latter is not a consumer break, so say that rather than inflating the breaking count. Ground every item in code you read (file:line at HEAD for what exists now, the report's entry for what is gone), and never treat a rename you cannot find a replacement for as a removal without saying you looked.
+
+This is a delta, not an inventory — do not restate the whole surface. The full contract belongs to the api-surface report, consumer-facing prose about a release to the release notes, and a general summary of what changed in a commit range to the change digest.
+'''

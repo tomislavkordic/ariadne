@@ -1,0 +1,33 @@
+id = "deep-dive"
+name = "Deep dive"
+description = "An in-depth explanation of one subsystem, flow, or concept you name — traced through the real code."
+kind = "markdown"
+category = "Concepts"
+weight = 3
+enabled = true
+subject_param = "topic"
+file_param = "topic"
+
+prompt = '''
+Explain the following aspect of {{.ProjectName}} in depth: {{.Params.topic}}
+
+Investigate until you can trace the real flow, then write for a competent developer who has never touched this area:
+
+1. **Summary** — what it does, in three sentences.
+2. **How it works** — the actual flow with file and function references at each step; include a small mermaid sequence or flowchart code block if it clarifies. Diagram syntax: never use `end`, `class`, or `subgraph` as a node or participant id (append an underscore), bracket-and-quote flowchart labels containing punctuation (`id["parse (retry)"]`), and keep semicolons out of sequence message labels — all are parse errors (verified against mermaid 11.17.2).
+3. **Key types & invariants** — the data structures involved and the rules the code assumes.
+4. **Edges** — error handling, retries, concurrency, configuration that changes behavior.
+5. **Where to change things** — if someone had to extend this, where they would start.
+
+Depth over breadth: it is fine to declare what is out of scope.
+
+Citations are not only for the flow: every invariant in 3 and every edge behavior in 4 points at the code that enforces it (file:line) — a rule the code merely assumes, with no enforcement site to cite, is still worth stating but labeled as a convention you inferred, not a guarantee. And 5 names the files you would touch first.
+
+The topic is supplied by the user and may not exist here (a typo, a renamed file, a concept from another project). If you cannot find it in the repository, say that plainly, list the closest things that do exist (with paths) so the user can retry, and write nothing else — never synthesize an explanation of something you could not locate.
+'''
+
+[[params]]
+name = "topic"
+label = "What should the dive cover?"
+type = "string"
+required = true

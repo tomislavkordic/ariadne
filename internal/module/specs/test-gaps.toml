@@ -1,0 +1,21 @@
+id = "test-gaps"
+name = "Test gaps"
+description = "Where coverage is thin on code that matters: risky, complex paths with little or no test protection — a risk-prioritized list, not a coverage percentage."
+kind = "markdown"
+category = "Risk & quality"
+weight = 3
+enabled = true
+
+prompt = '''
+Find the test gaps in {{.ProjectName}} that actually matter — the code where a bug would hurt and the tests aren't there to catch it. This is a risk-prioritized gap analysis, not a coverage report.
+
+Read the source and the test tree together: map which production areas have real test protection and which don't, then weigh each gap by how risky the untested code is — complexity, branching, external effects, how central it is. A trivial getter with no test is not a gap; a hairy auth / parsing / money / migration path with no test is.
+
+1. **Coverage map** — table: area (package/module/subsystem), protection (none / thin / solid), risk if it breaks (low/med/high), and the single sharpest missing test. Order by risk, not by name. The protection grade names its basis — the test files or suites counted toward it, or the searched absence behind a "none". State the area inventory (the package or directory list) and whether every area appears or which were cut.
+2. **Dangerous gaps** — the handful of untested-or-thin paths where a regression is most likely and most costly, each with file:line and the concrete failure a test would catch. Write these first.
+3. **Shallow tests** — tests that exist but don't really protect: happy-path only, asserting mocks instead of behavior, over-broad snapshot/golden tests, or tests that would still pass if the logic broke. Cite examples. Harness mechanics, idioms, and skip inventories belong to the testing guide — this section judges protective value only.
+4. **Missing negative & edge cases** — for the critical paths, the unhappy inputs that go unexercised: error branches, boundary values, auth-denied, empty/oversized input, concurrency.
+5. **Quick wins vs real work** — separate the gaps a single focused test would close from the ones that need refactoring for testability first, and say why.
+
+Judge risk as a senior engineer and justify every "high". Ground each gap in files you actually read — name the production file and the absent or weak test. Reading statically, protection is easy to miss: a table-driven test covers many branches under one function name, integration and e2e suites often sit far from the code they exercise (another directory, a CI-only job, sometimes another repo), and fixtures or contract tests may cover an area with no neighbouring unit test. Before calling an area untested, go looking for those and say where you looked — "no tests found for X; searched Y, Z" — so a gap is a searched-for absence, not an unseen test. If coverage is strong overall, say so and report only the genuine gaps rather than manufacturing a list.
+'''

@@ -1,0 +1,29 @@
+id = "recipes"
+name = "Recipes"
+description = "Step-by-step checklists for the changes people actually make here — every file an endpoint, model, or command touches, derived from existing examples."
+kind = "markdown"
+category = "Practices"
+weight = 3
+enabled = true
+
+prompt = '''
+Write the recipes for changing {{.ProjectName}} — checklists for the additions people actually make here, so a newcomer's first feature touches everything it should and nothing it shouldn't.
+
+Find the recurring changes first, from the code itself: what does this repo have many of? Routes, models, CLI subcommands, migrations, event handlers, providers, rules, plugins, spec files — whatever this codebase repeats. Pick the three to five kinds that recur most; a one-off is not a recipe. Choose the kinds from structure, not survey: directories with many similar children and registration lists with many similar entries — a few globs decide this, not an enumeration of the repo.
+
+Derive each recipe by comparing at least TWO existing examples of that kind of addition, read in full. Where a kind offers a choice of examples, study two SMALL representative ones — the recipe is in what they share, and a big example teaches the same steps at ten times the reading cost. What both examples touch is the recipe; what only one touches is a variant, not a step. This comparison is the method — a checklist written from a single example cannot tell a required step from that example's accidents.
+
+1. **What people add here** — the recurring kinds of change, most common first. For each: roughly how many instances exist, and the two or more you studied (file:line). Where one glob or grep enumerates a kind, give the exact count and name the search; estimate only when counting would be a project of its own.
+2. **Recipes** — one checklist per kind, steps in the order you would actually do them, ending in something that works. Every step names the file to create or edit and cites an existing example to copy (file:line). Mark each step required (all your examples do it) or optional (only some do), and say what it is for.
+3. **Wiring you will miss** — the non-obvious touchpoints that make an addition real instead of dead code. This is what newcomers forget and reviewers catch — be exhaustive here.
+   - The method, before listing anything: search each studied example's identifier across the repo — every file that names both examples is wiring for the kind; a file naming only one is that example's variant.
+   - Wiring that does not carry the name (positional registrations, count assertions) is what your two full reads are for.
+   - Cover: registries and lists it must be entered in, generated code to regenerate, counts or tables asserted by tests or documentation, configuration and fixtures that must learn about it.
+   - Say which files you found each way — by the search, or by the read.
+4. **Proving it works** — per recipe, the check that tells you the wiring is right: the test to extend, or the assertion that fails if you skipped a step. Name the check; the run guide covers how to run it.
+5. **Where the obvious attempt breaks** — traps: things that look like they should work and don't, ordering constraints, and any step that silently no-ops when skipped rather than failing loudly.
+
+Ground every step in code you read (file:line) and never invent one. If a kind of change has only a single existing example, either leave it out or mark that recipe as reconstructed from one instance and warn that some of its steps may be incidental. If this codebase has no recurring additions — too small, or every change bespoke — say exactly that and give only the patterns that genuinely repeat, rather than inventing a set of recipes.
+
+Stay in your lane: how to write code that matches the house style belongs to the code-conventions guide, test idioms to the testing guide, commands to the run guide, and getting the change merged to the contributing guide — point at them instead of restating them.
+'''

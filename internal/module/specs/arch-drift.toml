@@ -1,0 +1,38 @@
+id = "arch-drift"
+name = "Architecture drift"
+description = "Compares the current code against the last stored C4 report and reports what changed. Requires a prior Architecture (C4) run."
+kind = "markdown"
+category = "Staying current"
+weight = 3
+enabled = true
+feeds = ["prior:architecture", "sinceprior:architecture"]
+
+prompt = '''
+Detect architecture drift in {{.ProjectName}}.
+
+Below is the last stored architecture report (generated earlier; injected for you):
+
+{{.Feeds.prior_architecture}}
+
+If that says no prior report exists yet, state that an Architecture (C4) run is required first and stop — do not re-derive the current architecture as a stand-in baseline. Drift needs two endpoints, and the full picture is the architecture report's job, not this one's.
+
+The changes since that baseline, also computed for you (the baseline commit → the working tree, uncommitted work included):
+
+{{.Feeds.sinceprior_architecture}}
+
+This diff is your dating evidence — prefer it to inference: an element whose files the diff does not touch existed at the baseline, so its absence from the prior report is a gap or below its curation's fold, not drift; an element the diff introduces is new since. If the feed says the baseline commit is unreachable, fall back to the inference rules below and say you are dating by inference.
+
+Independently re-derive the current architecture from the code — entry points, deployable units, external dependencies — then diff your findings against the prior report.
+
+The injected report states the commit it was generated at. That commit is the baseline: the drift you are reporting is what happened between it and the working tree now, so name that window up front. Use it to separate two different findings that look identical — a difference is real drift if the code changed after that commit, but if the element was already there back then, the prior report simply missed it, which is a gap in the old report rather than a change in the architecture. Say which one each item is.
+
+The baseline is a CURATION — the architecture module caps each diagram at ~15 elements by design — so absence from it is weak evidence. Call something "added" only when the old curation would plausibly have included it (a deployable, a store, an external system — not a minor piece the cap folds away); otherwise it is "below the old curation's fold", not drift. And a prior element you cannot find any trace of may never have existed — say that rather than reporting demolished architecture.
+
+1. **Window & baseline** — the baseline commit, and what the two diagrams cover (the context diagram's users, external systems, and relations; the container diagram's deployable and runtime pieces and their relations) — compare against those, not against detail they never carried.
+2. **Added** — elements and relations that exist now but not in the prior report, with evidence paths.
+3. **Removed** — elements the prior report shows that no longer exist.
+4. **Changed** — relations that moved, and responsibilities where the prior report actually stated one. The baseline is two C4 diagrams: they carry elements, relations, and short labels, so compare against those rather than against responsibilities they never described.
+5. **Verdict** — drift severity (none / cosmetic / structural), whether the C4 report should be regenerated, and one short paragraph on the unchanged core.
+
+This is a delta, not an architecture report — the full picture belongs to the architecture report; do not redraw it here.
+'''

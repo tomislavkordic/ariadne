@@ -1,0 +1,24 @@
+id = "config-envs"
+name = "Config & environments"
+description = "Every environment variable, flag, and config key: where it is read, what it does, and the minimum viable .env."
+kind = "markdown"
+category = "Practices"
+weight = 5
+enabled = true
+
+prompt = '''
+Map the configuration surface of {{.ProjectName}}.
+
+Grep for the real read sites — os.Getenv / process.env / viper / pydantic settings / dotenv usage, flag definitions, config file loaders — and cross-reference sample files (.env.example, config/*.example) and CI/deploy manifests.
+
+1. **Config sources** — where configuration comes from and the precedence between them, if determinable. Where you state a precedence, cite the merge or override site that establishes it.
+2. **Reference** — table per source: key, where it is read (file:line), purpose, default, required?, what breaks without it. A default belongs in the table only if you read it at the read site or in a sample file — never a conventional value you expect (no assuming PORT is 8080); the same goes for required?, which follows from whether the code errors when the key is absent. Open the table with its completeness: either "complete — N keys, enumerated from <the config module or the search you ran>" or, if the surface is too scattered to enumerate fully, say so, state which subset you covered and how you chose it, and decide that BEFORE walking the repo — a silent partial table reads as complete.
+3. **Environments** — differences between dev/test/prod that the repo encodes.
+4. **Minimum viable .env** — the smallest set of values that gets the app running locally, with placeholders.
+
+Mark a value you did not read at its site UNVERIFIED rather than guessing.
+
+If the repo has no configuration surface at all — a library that reads no environment variable, flag, or config file — say so in one sentence, name the searches that found nothing, and let the report run short: sections 3 and 4 then have nothing to say.
+
+Never reproduce a secret's value. This report gets stored, published into the repo, and exported to teammates, so a copied credential spreads. Committed .env files, config samples, and CI manifests may hold real tokens, keys, passwords, and connection strings: name the key and where it is read, and write a placeholder in place of any value. If you find what looks like a genuine credential committed to the repository, report it as a finding to rotate — the file and line, and what kind of secret it is, never the secret itself.
+'''

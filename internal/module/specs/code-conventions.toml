@@ -1,0 +1,23 @@
+id = "code-conventions"
+name = "Code conventions"
+description = "How this codebase writes code: naming, error handling, layering, and the idioms to copy — so a first PR reads like the team wrote it."
+kind = "markdown"
+category = "Practices"
+weight = 1
+enabled = true
+
+prompt = '''
+Explain how code is written in {{.ProjectName}} well enough that a newcomer's first pull request reads like a maintainer wrote it.
+
+Sample before you generalize: read real code across several different areas of the repo, not one directory, and look at recently-changed files as well as old ones. A convention is a pattern repeated across independent places — one file's habit is an instance, not a rule.
+
+1. **House style at a glance** — the handful of rules that cover most code: the formatter and linter that decide mechanical style (name the config file; where a formatter owns it, say so and move on — it is not a judgment call), naming patterns for packages/files/types/functions/variables, and how files and directories are organised.
+2. **Error handling** — the idiom to COPY when writing new code: how an error is created, wrapped, and returned here, what carries context, and what this codebase never does. Real call sites for each. How errors propagate to the operator and where the code swallows or mishandles them belongs to the observability report — point there.
+3. **Structure & layering** — where a new piece of code goes and what may depend on what: the layering the code keeps, the boundaries it does not cross, and how an existing file earned its home.
+4. **Idioms to copy** — the repeated shapes a newcomer should imitate: constructor and option patterns, context and cancellation handling, concurrency primitives, logging call shape, comment style for exported API. Two or more examples each, with file:line.
+5. **What gets flagged in review here** — the anti-patterns specific to this codebase: the things that are ordinary elsewhere but rejected here, and what to write instead. Anti-pattern claims carry a different kind of evidence than conventions: cite either the enforcement that rejects the pattern (the lint rule, CI check, or documented prohibition — name it) or a search you ran that found zero or near-zero instances against a common alternative (name the exceptions). Never import generic best practices as house rules this repo never stated.
+
+Hold each claimed convention to evidence: cite at least two independent examples as file:line, and say roughly how widespread the pattern is. Keep two classes apart — enforced conventions (a formatter, linter rule, or CI check decides them; name the config) and customary ones (nobody enforces them, the code just does them consistently). Where the codebase is genuinely split, report the split and which side newer code takes, rather than picking one and presenting it as the rule.
+
+Stay in your lane: test idioms belong to the testing guide, error propagation and its anti-patterns belong to the observability report, why a surprising choice was made belongs to the design-decisions ledger, commit and PR process belongs to the contributing guide, and commands belong to the run guide — reference them rather than restating them. If the codebase is too small or too inconsistent to have conventions worth documenting, say exactly that and report only the patterns that genuinely repeat — never manufacture a style guide.
+'''

@@ -1,0 +1,44 @@
+id = "import-graph"
+name = "Import graph"
+description = "The internal dependency graph: how the codebase's own packages and modules import one another, with cycles and layering called out."
+# With [[reports]] declared below, this top-level kind is only the fallback for a
+# report that omits its own `kind`; both reports declare one, so it decides nothing.
+kind = "mermaid"
+category = "Architecture"
+weight = 2
+enabled = true
+
+prompt = '''
+Map how {{.ProjectName}}'s own code depends on itself — the internal import graph.
+
+First establish the facts from real import statements (Go `import`, JS/TS `import`/`require`, Python `import`/`from`, etc.):
+- Decide the right unit of modularity for THIS repo — Go packages, JS/TS top-level modules or source directories, Python packages/modules — and use it consistently as the node.
+- An edge A --> B means "A imports B". Count only the repo's OWN units; exclude third-party dependencies and the standard library (those are not the internal structure).
+- Derive edges from non-test sources only (skip _test.go, *.test.*, test/ fixtures): test imports are not runtime structure, and Go's external test packages (package foo_test importing a helper that imports foo) would otherwise read as a cycle that does not exist in the build graph.
+- Group at the package/directory level, not per file — a file-by-file graph is unreadable.
+
+Report import-graph — a Mermaid `flowchart` (top-down preferred, so higher-level callers sit above the leaf utilities they depend on):
+- Nodes are the internal units; give each a safe id and a readable label, e.g. `internal_run["internal/run"]`.
+- Draw A --> B for every internal import you find. If several units import the same leaf, draw the edge from each importer — not just one representative; a leaf used by two units gets two incoming edges. Keep it legible: cap at ~25 nodes, folding trivial leaf packages into their parent or omitting them (say so in the notes).
+- If any import cycles exist, put every node involved in a `cycle` class so they stand out (`classDef cycle ...` + `class a,b,c cycle`).
+- Raw mermaid flowchart only — no fences, no prose.
+- Syntax: never use `end`, `class`, or `subgraph` as a node id (append an underscore); always bracket-and-quote labels (`id["label"]`) — unquoted punctuation in a label is a parse error (verified against mermaid 11.17.2).
+
+Report import-notes — markdown analysis of that graph:
+1. **What a node is** — the unit of modularity you chose and how you derived edges, with one representative import site (file:line). State the totals: N nodes and M edges drawn, and how many units were folded or omitted. After folding, the drawn edges must still be complete among the shown nodes — a missing edge is a claim that no import exists.
+2. **Cycles** — each import cycle as its exact path (A → B → … → A) with an evidence import (file:line). If there are none, say so plainly.
+3. **Layering** — the layering the graph implies (entry points → domain → leaf utilities) and whether it holds; call out any edge that inverts it (a core/utility unit importing an app-level one) with file:line.
+4. **Coupling** — the most depended-on units (high fan-in — a change here ripples widest) and the most dependency-heavy (high fan-out). Count from the edges drawn in the graph above, so the two agree.
+
+Draw only edges you can point to in an actual import statement. If the repo is a single flat package with no meaningful internal graph, produce the honest minimal diagram and say so in the notes rather than inventing structure.
+'''
+
+[[reports]]
+id = "import-graph"
+title = "Import graph"
+kind = "mermaid"
+
+[[reports]]
+id = "import-notes"
+title = "Import graph — notes"
+kind = "markdown"

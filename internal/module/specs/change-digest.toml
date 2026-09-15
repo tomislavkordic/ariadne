@@ -1,0 +1,47 @@
+id = "change-digest"
+name = "Change digest & review"
+description = "Summarize a commit range for a chosen audience — reviewer scrutiny, changelog, or onboarding catch-up. Powers the staleness banner."
+kind = "markdown"
+category = "Staying current"
+weight = 1
+enabled = true
+subject_params = ["to", "audience"]
+subject_from = "refs"
+feeds = ["diff"]
+
+prompt = '''
+Analyze the changes in {{.ProjectName}} between {{.Refs.from}} and {{.Refs.to}} for the audience: {{.Params.audience}}.
+
+The diff and commit log, computed for you (agents cannot run git):
+
+{{.Feeds.diff}}
+
+Read surrounding files whenever the diff alone is ambiguous.
+
+The diff above is capped: if it carries a truncation note (a cut diff body, or "+N more" on the commit log or diffstat), the range is larger than what you were given. Say so in the first line of the report, state which part you actually reviewed, and name the files or commits left uncovered so the reader knows where the digest stops — never present a partial range as the whole change. If there are no changes at all, say exactly that and stop — but judge that from the diff, not from the commit log: when the feed says it is comparing against the uncommitted working tree there are no commits by definition, and the work in progress is the subject.
+
+For audience "reviewer": lead with what deserves scrutiny — risky hunks, behavior changes, missing tests, security or data-handling implications — then a change-by-change walkthrough ordered by risk, not by file name. A "missing tests" call is a searched absence — name where the test would live and that you looked; security implications are stated as facts about what the change touches, never speculated exploits. State the range's size from the diffstat (commits, files) and whether the walkthrough covers all of it or the top slice by risk.
+For audience "changelog": user- and operator-visible changes grouped as Added / Changed / Fixed / Internal.
+For audience "onboarding": what a reader of STORED reports about this repo — an overview, an architecture diagram, a run guide, a data model — must know to be current again. Cover, each with the hunk or site that shows it: files and symbols that moved or were renamed (old name → new name); commands, flags, and config keys that changed; invariants or rules that are new or changed (cite the enforcing site); new concepts and vocabulary. Close the section by naming which kinds of stored knowledge the range most likely invalidated — architecture, API surface, run guide, data model, conventions — and which still hold, so the reader knows what to regenerate and what to keep trusting.
+
+Always end with **Skimmable in one line:** a single sentence summarizing the whole range.
+'''
+
+[[params]]
+name = "from"
+label = "From ref"
+type = "ref"
+default = "@last-report"
+
+[[params]]
+name = "to"
+label = "To ref"
+type = "ref"
+default = "HEAD"
+
+[[params]]
+name = "audience"
+label = "Audience"
+type = "select"
+default = "reviewer"
+options = ["reviewer", "changelog", "onboarding"]

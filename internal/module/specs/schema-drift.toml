@@ -1,0 +1,36 @@
+id = "schema-drift"
+name = "Schema drift"
+description = "Compares the current persistent data model against the last stored data-model diagram: entities, fields, and relationships that changed. Requires a prior data-model run."
+kind = "markdown"
+category = "Staying current"
+weight = 4
+enabled = true
+feeds = ["prior:data-model", "sinceprior:data-model"]
+
+prompt = '''
+Detect drift in the persistent data model of {{.ProjectName}} — what the schema stored at the baseline versus what it stores now.
+
+Below is the last stored data-model diagram (generated earlier; injected for you):
+
+{{.Feeds.prior_data_model}}
+
+If that says no prior report exists yet, state that a data-model run is required first and stop — do not model the current schema as a stand-in baseline. Drift needs two endpoints, and the full model is the data-model report's job, not this one's.
+
+The changes since that baseline, also computed for you (its baseline commit → the working tree, uncommitted work included):
+
+{{.Feeds.sinceprior_data_model}}
+
+This diff is your dating evidence — and for schemas it is unusually strong: in migration-based repos a schema change since the baseline appears as an appended migration in the diff, and in ORM or file-backed repos as a model or serialized-type hunk. A table or field whose defining files the diff does not touch stood exactly so at the baseline. If the feed says the baseline commit is unreachable, date by inference and say so.
+
+Independently re-derive the current model from the same sources the data-model report uses — migrations, schema files, ORM definitions, CREATE TABLE statements, or the serialized types of a file-backed store — and only then compare with the diagram above.
+
+The baseline is a CURATED DIAGRAM, not a dump: the data-model module caps it at ~20 entities and folds pure join tables into relationship labels, and it deliberately omits boilerplate fields. So before calling anything missing, check the folds — a join table represented as a relationship label is present, not absent — and treat an omitted minor field as below the old curation's fold unless the diff shows it being added.
+
+1. **Window & baseline** — the baseline commit, and what the diagram covers (entities, key fields, relationships with cardinality — compare against those, not against detail it never carried).
+2. **New** — entities, fields, and relationships that exist now and are dated new by the diff (the migration or model hunk that adds them, cited). Present at the baseline but absent from the diagram is a gap or a fold, not drift — say which.
+3. **Removed** — baseline diagram elements no longer in the schema, with the dropping migration or deletion hunk cited. A baseline element with no trace at either endpoint — no migration ever creating it, no model, no serialized field — may never have existed: a baseline error to correct, not a dropped table.
+4. **Changed** — same element, different shape: column types, nullability, keys and constraints, and cardinality. Two-sided always: the baseline diagram's notation versus the constraint site that decides it now. Where the schema did not change (the diff shows no touch) but the diagram disagrees with the code, the diagram was wrong — a baseline error, not drift.
+5. **Verdict** — classify the delta: none / additive / structural — and flag DESTRUCTIVE changes separately (dropped tables or columns, narrowed types, tightened constraints): schema drift has a consumer no API has, the existing data, so anything that loses or truncates rows on migration is the headline. Say whether the data-model report should be regenerated, and list any baseline corrections.
+
+This is a delta, not a data model — the full model belongs to the data-model report; do not redraw it here. Ground every claim in files you read (migration/model file:line for what changed; the diagram's element for what the baseline said).
+'''

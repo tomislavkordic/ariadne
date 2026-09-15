@@ -1,0 +1,5515 @@
+/* clew (Ariadne) — design tokens
+   Native macOS dev tool: system faces on purpose (no webfont fetch in a
+   desktop app); identity comes from the layered slate palette, a signal
+   accent, and the signature element — monospace commit "stamps" that tie
+   every report to the SHA it was generated at.
+
+   Theming: <html data-mode="light|dark" data-theme="slate|ocean|forest|plum">
+   is stamped by the app. Mode blocks set the neutral surfaces; theme
+   blocks only re-point the accent. Defaults below equal dark/slate so
+   the first paint (before hydration) matches the app identity. */
+
+:root {
+  /* UI scale (uiScale.ts): `zoom` on <html> scales every length, viewport
+     units included, so a plain 100vh would draw 1.25x too tall at 125%.
+     Lengths that must follow the VIEWPORT use these instead; applyUiScale
+     overrides them inline with 1vh / zoom (main.tsx applies the stored scale
+     before the first render). The stylesheet's own value is the 100% case,
+     so every cap holds on the first frame and in the crash fallback — an
+     earlier self-referencing placeholder was guaranteed-invalid, which made
+     every `calc(N * var(--vh))` compute as `unset` until the effect ran
+     (measured: .bottompanel max-height "none"). */
+  --vh: 1vh;
+  --vw: 1vw;
+  /* Native-widget variant (select popups, scrollbars): without this,
+     WebKitGTK draws them light regardless of the page's own colors. */
+  color-scheme: dark;
+  --bg: #12161c;
+  --panel: #1a2028;
+  --panel-2: #202834;
+  --line: #2a3442;
+  --text: #d9e0e8;
+  --muted: #7e8a99;
+  --accent: #e2a33c; /* signal amber */
+  --accent-ink: #1a1206;
+  --fresh: #6fbf8e;
+  --danger: #e07862;
+  /* syntax-highlight tokens for the source viewer (dark) */
+  --hl-com: #5f6f7e;
+  --hl-str: #8fbf7f;
+  --hl-num: #d7a86e;
+  --hl-kw: #c58fd8;
+  --hl-typ: #6fc2c2;
+  --radius: 8px;
+  --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
+  --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI",
+    sans-serif;
+}
+
+:root[data-mode="light"] {
+  color-scheme: light;
+  --bg: #f4f5f7;
+  --panel: #ffffff;
+  --panel-2: #eceef2;
+  --line: #d7dce3;
+  --text: #232a33;
+  --muted: #667486;
+  /* #8f6209, not the earlier #a06f10: white button text on the accent, and
+     the accent as text on white, both sat at ~4.4:1 — under AA's 4.5 for the
+     14px/600 primary buttons and the 11px stamps. This one is ~5.4:1. */
+  --accent: #8f6209;
+  --accent-ink: #ffffff;
+  --fresh: #257a52;
+  --danger: #bd4b32;
+  /* syntax-highlight tokens for the source viewer (light) */
+  --hl-com: #7a8794;
+  --hl-str: #367a3f;
+  --hl-num: #9a5a1a;
+  --hl-kw: #8a3fb0;
+  --hl-typ: #1f7a7a;
+}
+
+/* theme accents (slate = the default amber above) */
+:root[data-theme="ocean"] {
+  --accent: #5aa7f0;
+  --accent-ink: #08131f;
+}
+:root[data-mode="light"][data-theme="ocean"] {
+  --accent: #1d6fd1;
+  --accent-ink: #ffffff;
+}
+:root[data-theme="forest"] {
+  --accent: #58c08a;
+  --accent-ink: #071510;
+}
+:root[data-mode="light"][data-theme="forest"] {
+  --accent: #1f7a4d;
+  --accent-ink: #ffffff;
+}
+:root[data-theme="plum"] {
+  --accent: #b48ceb;
+  --accent-ink: #140a20;
+}
+:root[data-mode="light"][data-theme="plum"] {
+  --accent: #7a4fc0;
+  --accent-ink: #ffffff;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  height: 100%;
+  /* The app is a fixed desktop shell — inner panels scroll, the shell never
+     does. Without this clamp a too-tall child (e.g. an expanded bottom panel
+     on a short window) scrolls the whole UI. */
+  overflow: hidden;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font: 14px/1.55 var(--sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+#shell {
+  /* 100% down the html > body > #root chain, not 100vh: under the UI scale's
+     zoom a vh length is drawn zoom× too tall (see --vh). */
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* ---- titlebar (frameless drag region; traffic lights sit top-left) */
+
+.titlebar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  /* 52px matches the macOS unified-toolbar region that Wails'
+     TitleBarHiddenInset (UseToolbar) creates — the traffic lights are
+     vertically centered in it, so ours must be too. */
+  height: 52px;
+  padding: 0 20px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+  user-select: none;
+  --wails-draggable: drag;
+}
+
+/* The 92px left inset keeps controls clear of the macOS traffic lights —
+   window chrome that exists only there (app.tsx stamps data-mac from the UA;
+   Linux/Windows have native titlebars, so the inset would be dead space). In
+   macOS fullscreen the lights auto-hide, so the inset drops back to match the
+   right padding (data-fullscreen is stamped via WindowIsFullscreen). */
+:root[data-mac]:not([data-fullscreen]) .titlebar {
+  padding-left: 92px;
+}
+
+.no-drag {
+  --wails-draggable: no-drag;
+}
+
+.hdr-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.hdr-spacer {
+  flex: 1;
+}
+
+/* A button (opens About), styled as the wordmark it always was. */
+.brand {
+  font: 600 12px/1 var(--mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+  background: none;
+  border: none;
+  padding: 4px 2px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.brand:hover {
+  color: var(--text);
+}
+/* Disabled Ask: hover falls through to the wrapper's "why" tooltip. */
+.hdr-ask-wrap {
+  display: inline-flex;
+}
+.hdr-ask-wrap .icon-btn:disabled {
+  pointer-events: none;
+  opacity: 0.45;
+}
+
+/* Compact trigger variant (header-sized) for the branch and review pickers. */
+.select-trigger.hdr-select {
+  font: 12px var(--mono);
+  background: var(--panel-2);
+  padding: 5px 8px;
+  max-width: 220px;
+}
+
+/* ---- project picker */
+
+.picker {
+  position: relative;
+}
+
+.picker-trigger {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: 600 12px var(--mono);
+  color: var(--text);
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 6px 10px;
+  max-width: 260px;
+}
+
+.picker-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.picker-chevron {
+  display: inline-flex;
+  align-items: center;
+  color: var(--muted);
+}
+
+.picker-pop {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  min-width: 340px;
+  max-width: 440px;
+  max-height: calc(60 * var(--vh));
+  overflow-y: auto;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.35);
+  padding: 6px;
+  z-index: 50;
+}
+
+.picker-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.picker-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 9px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.picker-row.hi {
+  background: var(--panel-2);
+}
+
+.picker-row.current .picker-row-name {
+  color: var(--accent);
+}
+
+.picker-row-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.picker-row-name {
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.picker-row-path {
+  font: 11px var(--mono);
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The row's two mouse-only actions: change folder, remove. The ONE exception to
+   the opacity rule for hover-revealed controls: these carry tabIndex=-1 and are
+   never in the tab order, so `visibility: hidden` costs the keyboard nothing —
+   ⌫/Delete on the highlighted row is the keyboard route to remove. */
+.picker-row-btn {
+  visibility: hidden;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  background: none;
+  border: none;
+  color: var(--muted);
+  font-size: 11px;
+  padding: 4px 6px;
+  border-radius: 4px;
+}
+
+/* Revealed by the mouse AND by the keyboard highlight, so the affordance is
+   visible to whoever is about to press ⌫ on that row. */
+.picker-row:hover .picker-row-btn,
+.picker-row.hi .picker-row-btn,
+.picker-row:focus-within .picker-row-btn {
+  visibility: visible;
+}
+
+.picker-row-btn:hover {
+  color: var(--text);
+  background: var(--panel-2);
+}
+
+.picker-remove:hover {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+}
+
+/* "folder not found": a fact beside the name, in the row and on the trigger. */
+.picker-row-missing,
+.picker-missing {
+  margin-left: 8px;
+  font: 600 9px var(--mono);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--danger);
+  white-space: nowrap;
+}
+
+
+/* standalone separator between the project list and the footer action */
+.picker-sep {
+  height: 1px;
+  background: var(--line);
+  margin: 5px 2px;
+}
+
+.picker-add {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: none;
+  border: none;
+  border-radius: 6px;
+  padding: 9px;
+  text-align: left;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.picker-add:hover {
+  color: var(--accent);
+  background: var(--panel-2);
+}
+
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: none;
+  border: none;
+  color: var(--muted);
+  font: 600 13px/1 var(--mono);
+  padding: 6px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.icon-btn svg {
+  display: block;
+}
+
+.icon-btn:hover {
+  color: var(--text);
+  background: var(--panel-2);
+}
+
+.icon-btn.active {
+  color: var(--accent);
+}
+
+/* ---- workspace: sidebar | content, with bottom panel below */
+
+.workspace {
+  flex: 1;
+  display: flex;
+  /* A floor for the content column's own minimums — .content-top plus
+     .content-body's 96px, and the Q&A dock's 150px when one is open — so
+     that under pressure the ACTIVITY PANEL below is what gives way
+     (.bottompanel shrinks to its bar), never the reader or the composer.
+     Without this floor the panel's 60vh cap wins: the dock shrinks to its
+     minimum and the column still overflows the workspace (59px at the
+     window's MinHeight, measured), the textarea under the panel. The dock case is
+     :has-gated so a dockless shell hands the room back to the panel; a WebKit
+     without :has keeps the smaller floor. The window's MinHeight (600) keeps
+     titlebar + floor + bar inside the viewport up to 125% UI scale. */
+  min-height: 150px;
+}
+.workspace:has(.qa-dock) {
+  min-height: 300px;
+}
+
+.content {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* pinned strip: staleness + errors stay visible above whatever's open
+   (report or overview), so a HEAD change never gets hidden behind a
+   scrolled report */
+.content-top {
+  flex: none;
+  padding: 14px 28px 0;
+}
+
+.content-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  /* The reading pane never scrolls sideways: wide content scrolls inside its
+     own box (.prose pre, .mermaid, .table-wrap) and images are bounded, so
+     this only clips what a rule above missed — and a clipped tail beats the
+     whole document shifting under the header. */
+  overflow-x: hidden;
+  padding: 20px 28px 48px;
+  /* Under pressure (a tall Q&A dock over a tall activity panel) the reader
+     keeps this much; the dock is what shrinks — see .qa-dock. */
+  min-height: 96px;
+}
+/* A scroller, not a control: the find bar's hand-back focuses it (tabIndex
+   -1), and Escape counts as keyboard interaction, so :focus-visible would
+   otherwise draw a ring around the whole reading pane. */
+.content-body:focus {
+  outline: none;
+}
+
+.overview {
+  max-width: 900px;
+  margin: 0 auto;
+}
+
+/* ---- modal layer base (components/OverlayHost.tsx) ----
+   Declared BEFORE every dialog variant on purpose. Each variant's width is
+   one class deep (.prompt-dialog, .settings-dialog, .codeview, …) and so is
+   this base, so source order alone decides — a variant declared after this
+   rule wins, one declared before it loses. That is also why the variants that
+   COMPOSE with .prompt-dialog (dry run, run history, usage) come after it in
+   the file. A base declared BELOW its variants forces two-class selectors on
+   every variant, and any variant left at one class then renders at
+   .prompt-dialog's 760px instead of its own width. Keep every variant a
+   single class, declared after this block (style.test.ts pins both). */
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(6, 9, 13, 0.6);
+  display: grid;
+  place-items: center;
+  z-index: 10;
+}
+
+.dialog {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 20px;
+  width: min(440px, calc(90 * var(--vw)));
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.dialog h2 {
+  margin: 0;
+  font-size: 16px;
+}
+
+/* ---- report follow-up Q&A dock (pinned at the bottom of the content
+   pane, above the activity panel; report-scoped) */
+/* Height is inline (drag-resizable, persisted in clew.qaheight). The dock
+   SHRINKS (flex: 0 1 auto) rather than holding that height: it shares the
+   content column with the reading pane and sits above the activity panel,
+   whose cap is viewport-relative and independent of this one — with both at
+   their 60vh caps in a 720px window the composer's bottom (601px) lay under
+   the panel's top edge (288px), painted over, and the reader kept 68px. The
+   dock now gives way down to its head + composer (min-height) while
+   .content-body keeps its own slice, so the composer is always reachable.
+   The vh cap stays for the single-surface case: a height chosen on a large
+   display, opened on a short window. */
+.qa-dock {
+  flex: 0 1 auto;
+  min-height: 150px;
+  height: 320px; /* fallback; the live height is inline */
+  max-height: calc(60 * var(--vh));
+  position: relative; /* anchors .qa-resize */
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--line);
+  background: var(--panel);
+}
+
+/* Matches .panel-resize: a 7px grab strip straddling the top border, with the
+   row-resize cursor as the only affordance until it is being dragged. */
+.qa-resize {
+  position: absolute;
+  top: -3px;
+  left: 0;
+  right: 0;
+  height: 7px;
+  cursor: row-resize;
+  z-index: 5;
+}
+
+.qa-resize.dragging {
+  background: color-mix(in srgb, var(--accent) 30%, transparent);
+}
+
+.qa-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.qa-head .side-title {
+  margin: 0;
+}
+
+.qa-thread {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 14px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+/* A rule between turns, not just space. Answers run long — a single one can be
+   several screens in a dock this short — so without a divider the eye cannot
+   tell where one exchange ends and the next begins while scrolling. The gap
+   inside a turn (question → answer) stays much tighter, which is what makes a
+   pair read as a pair. */
+.qa-turn + .qa-turn {
+  border-top: 1px solid var(--line);
+  padding-top: 18px;
+}
+
+.qa-empty {
+  margin: auto;
+  max-width: 44ch;
+  text-align: center;
+}
+
+.qa-turn {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* Question row: the right-aligned question bubble with its hover-revealed
+   delete immediately to its left, vertically centered against it. The button
+   keeps its slot when hidden (opacity, not display), so revealing it on hover
+   never shifts the bubble. */
+.qa-q-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.qa-del {
+  flex: none;
+  display: flex;
+  align-items: center;
+  padding: 3px;
+  border: none;
+  border-radius: 5px;
+  background: none;
+  color: var(--muted);
+  opacity: 0;
+  cursor: pointer;
+  transition: opacity 0.1s ease;
+}
+.qa-turn:hover .qa-del,
+.qa-del:focus-visible {
+  opacity: 1;
+}
+.qa-del:hover {
+  color: var(--danger);
+}
+
+.qa-q {
+  max-width: min(85%, 62ch);
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 10px 10px 2px 10px;
+  padding: 8px 12px;
+  font-size: 13px;
+  white-space: pre-wrap;
+}
+
+/* Capped in CH, not just per cent. The dock spans the whole content pane, so a
+   percentage alone lets an answer run to ~150 characters a line on a wide
+   window, and `.prose` sets max-width: none so nothing else constrains it.
+   78ch is not a fresh guess — it is the same measure `.report.readable` uses
+   for report prose, so an answer and the report it is about read at one width
+   (ch scales with font-size, so the character count matches even though the
+   dock's 13px makes it physically narrower). */
+.qa-a {
+  max-width: min(92%, 78ch);
+  font-size: 13px;
+}
+
+.qa-working {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--accent);
+  min-width: 0;
+}
+
+/* the live activity line truncates so the row stays single-line and never
+   pushes the Cancel control onto its own line (narrow dock / any engine) */
+.qa-working > span {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.qa-working .link {
+  flex: none;
+  background: none;
+  border: none;
+  color: var(--muted);
+  cursor: pointer;
+  font: inherit;
+  padding: 0;
+  white-space: nowrap;
+  text-decoration: underline;
+}
+
+.qa-working .link:hover {
+  color: var(--text);
+}
+
+.qa-err {
+  color: var(--danger);
+  font-size: 13px;
+}
+
+.qa-answer-actions {
+  display: flex;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.qa-cost {
+  align-self: flex-start;
+}
+
+.qa-composer {
+  flex: none;
+  display: flex;
+  gap: 8px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--line);
+}
+
+.qa-composer textarea {
+  flex: 1;
+  resize: none;
+  font: 13px var(--sans);
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+
+.qa-composer .primary {
+  align-self: stretch;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Visually hidden, still read by assistive tech (the Q&A dock's completion
+   status). The standard clip pattern; not display:none, which would silence it. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---- sidebar */
+
+.sidebar {
+  flex: none;
+  width: 300px; /* fallback; the live width is inline (drag-resizable) */
+  border-right: 1px solid var(--line);
+  background: var(--panel);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  position: relative;
+}
+
+.side-resize {
+  position: absolute;
+  top: 0;
+  right: -3px;
+  width: 7px;
+  height: 100%;
+  cursor: col-resize;
+  z-index: 5;
+}
+
+/* no hover highlight — the col-resize cursor is the affordance; a hover
+   tint on this thin strip flickers as the cursor crosses it. Only show
+   it during an active drag. */
+.side-resize.dragging {
+  background: color-mix(in srgb, var(--accent) 30%, transparent);
+}
+
+.side-tabs {
+  flex: none;
+  display: flex;
+  gap: 2px;
+  padding: 8px 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.side-tab {
+  flex: 1;
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  padding: 6px 4px 8px;
+  font: 600 11px/1 var(--mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.side-tab:hover {
+  color: var(--text);
+}
+
+.side-tab.active {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+}
+
+.side-empty {
+  padding: 12px 8px;
+}
+
+/* sidebar list filter */
+
+.side-filter {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 10px 0;
+  padding: 0 8px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--muted);
+}
+
+.side-filter input {
+  flex: 1;
+  min-width: 0;
+  background: none;
+  border: none;
+  outline: none;
+  padding: 6px 0;
+  font: 12px var(--sans);
+  color: var(--text);
+}
+
+/* The input's own outline is off (the box is the control), so the box must
+   show focus: without this a keyboard user tabbing into the filter saw only a
+   caret. Same treatment as the Settings inputs (.set-kv-detail input:focus). */
+.side-filter:focus-within {
+  border-color: var(--accent);
+}
+
+.side-filter .icon-btn {
+  padding: 3px;
+}
+
+.side-scroll-wrap {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+.side-scroll {
+  flex: 1;
+  overflow-y: auto;
+  padding: 14px 10px 24px;
+}
+
+/* fixed scrim below the filter: scrolled items fade into the sidebar
+   colour instead of clipping hard at the top edge */
+.side-fade {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 20px;
+  background: linear-gradient(var(--panel), transparent);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.side-section {
+  margin-bottom: 18px;
+}
+
+.side-title {
+  font: 600 11px/1 var(--mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+  padding: 0 6px;
+  margin-bottom: 8px;
+}
+
+/* category headers double as collapse toggles */
+.cat-toggle {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: 100%;
+  /* hold the badge's height in both states so the title doesn't shift
+     vertically when the count badge appears on collapse */
+  min-height: 16px;
+  background: none;
+  border: none;
+  border-radius: 4px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.cat-toggle:hover {
+  color: var(--text);
+}
+
+.cat-count {
+  margin-left: auto;
+  font: 10px/1 var(--mono);
+  color: var(--muted);
+  background: var(--panel-2);
+  border-radius: 8px;
+  padding: 3px 7px;
+}
+
+.cat-count.live {
+  color: var(--accent);
+}
+
+/* category header row: the collapse toggle plus a hover-revealed
+   run-all affordance (mirrors .mod-menu-btn's reveal + .mod-run accent) */
+.cat-header {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.cat-header .cat-toggle {
+  flex: 1;
+  min-width: 0;
+  margin-bottom: 0;
+}
+
+.cat-menu-wrap {
+  position: relative;
+  flex: none;
+  /* matches .cat-menu-btn so an empty wrap (a category with no run-all
+     menu) still holds the column, keeping every count badge aligned */
+  width: 20px;
+}
+
+/* Hover-revealed like .rlist-del: OPACITY, not visibility — a visibility:hidden
+   button leaves the tab order, and this menu is the only way to Generate all. */
+.cat-menu-btn {
+  opacity: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  background: none;
+  border: none;
+  border-radius: 5px;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.cat-header:hover .cat-menu-btn,
+.cat-header:focus-within .cat-menu-btn,
+.cat-menu-btn:focus-visible,
+.cat-menu-btn.open {
+  opacity: 1;
+}
+
+.cat-menu-btn:hover,
+.cat-menu-btn.open {
+  color: var(--text);
+  background: var(--panel-2);
+}
+
+.mod-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  border-radius: 6px;
+  padding: 2px 4px;
+}
+
+.mod-row.off {
+  opacity: 0.5;
+}
+
+.mod-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.mod-line {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.mod-menu-wrap {
+  position: relative;
+  flex: none;
+  /* absorbs the row's slack so the name+chip cluster stays left-packed */
+  margin-left: auto;
+}
+
+/* Same rule as .cat-menu-btn: opacity so the keyboard can reach View prompt,
+   Edit module, Dry run, Generate with and Hide. */
+.mod-menu-btn {
+  opacity: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  background: none;
+  border: none;
+  border-radius: 5px;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.mod-row:hover .mod-menu-btn,
+.mod-row:focus-within .mod-menu-btn,
+.mod-menu-btn:focus-visible,
+.mod-menu-btn.open {
+  opacity: 1;
+}
+
+.mod-menu-btn:hover,
+.mod-menu-btn.open {
+  color: var(--text);
+  background: var(--panel-2);
+}
+
+.mod-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  min-width: 150px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.3);
+  padding: 4px;
+  z-index: 40;
+}
+
+.mod-menu-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: none;
+  border: none;
+  border-radius: 5px;
+  padding: 6px 8px;
+  font-size: 12px;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.mod-menu-item:hover {
+  background: var(--panel-2);
+}
+
+/* plain label — same for every module; opening a report is the chip's
+   job, running is the ▶ button's, so the title stays non-interactive.
+   Shrinkable but NOT growing, so the origin chip hugs the name's right
+   edge; the leftover row space belongs to .mod-menu-wrap's auto margin. */
+.mod-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  color: var(--text);
+  font: 13px var(--sans);
+  padding: 5px 4px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Same shape as .mod-menu-btn so the row's action cluster reads as one
+   family; the accent/danger icon color carries the affordance. */
+.mod-run {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  background: none;
+  border: none;
+  border-radius: 5px;
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.mod-run:hover {
+  background: var(--panel-2);
+}
+
+.mod-run.running {
+  color: var(--danger);
+}
+
+/* the "on a file…" affordance (deep-dive) — secondary to the accent run button */
+.mod-file {
+  color: var(--muted);
+}
+.mod-file:hover {
+  color: var(--accent);
+}
+
+/* Title, description and chips share .mod-body, so a common 4px inset
+   (matching .mod-name's own padding) keeps their text left-aligned —
+   no magic indent constants to drift. */
+.mod-desc {
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--muted);
+  /* The bottom spacing is a MARGIN on purpose: overflow clips at the padding
+     edge, so with line-clamp a bottom padding is a window the third line's
+     top pixels paint into. Margin sits outside the clip. */
+  padding: 0 6px 0 4px;
+  margin-bottom: 4px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* live agent activity, shown in place of the description while running;
+   accent + single truncated line keeps the row height stable */
+.mod-activity {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  font-size: 10.5px;
+  line-height: 1.45;
+  color: var(--accent);
+  padding: 0 6px 4px 4px;
+}
+.mod-spin {
+  flex: none;
+  animation: spin 0.8s linear infinite;
+}
+.mod-elapsed {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.85;
+}
+.mod-activity-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mod-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 1px 4px 6px 2px; /* chip's own 2px padding lands its text at 4px */
+}
+
+.chip {
+  background: none;
+  border: none;
+  padding: 1px 2px;
+  font-size: 11px;
+  color: var(--muted);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--line);
+  cursor: pointer;
+}
+
+.chip:hover {
+  color: var(--accent);
+}
+
+/* repo explorer */
+
+.repo-branch {
+  padding: 0 6px 8px;
+}
+
+.repo-branch .select-trigger {
+  max-width: none;
+}
+
+.repo-review-wrap {
+  display: block;
+}
+
+.repo-review-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: calc(100% - 12px);
+  margin: 0 6px 10px;
+  padding: 6px 10px;
+  font-size: 12px;
+  color: var(--text);
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.repo-review-btn:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+  color: var(--accent);
+}
+
+/* when disabled, let hover fall through to .repo-review-wrap so its tooltip
+   (why it's disabled) shows — a native title on a disabled button doesn't */
+.repo-review-btn:disabled {
+  pointer-events: none;
+}
+
+.commits {
+  display: flex;
+  flex-direction: column;
+}
+
+.commit-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  background: none;
+  border: none;
+  text-align: left;
+  padding: 4px 6px;
+  border-radius: 5px;
+  cursor: pointer;
+  color: var(--muted);
+  min-width: 0;
+}
+
+.commit-row:hover {
+  background: var(--panel-2);
+}
+
+.commit-row.head {
+  color: var(--text);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  cursor: default;
+}
+
+.commit-sha {
+  flex: none;
+  font-size: 11px;
+  color: var(--accent);
+}
+
+.commit-row:not(.head) .commit-sha {
+  color: var(--muted);
+}
+
+.commit-subject {
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---- bottom panel */
+
+.bottompanel {
+  /* Shrinks (down to its bar) when the workspace's floor needs the room —
+     see .workspace. The explicit min-height replaces the flex item's
+     automatic content-based minimum, which counts the whole log and refuses
+     to shrink at all. */
+  flex: 0 1 auto;
+  min-height: 34px;
+  position: relative;
+  /* A flex column, so the cap below reaches the LOG: .panel-body carries an
+     inline height (drag-resizable, clamped to 560px in BottomPanel.tsx) and
+     shrinks under it (flex: 0 1 auto + min-height: 0). A max-height on this
+     wrapper alone bounded the box but not the body — at 560px in a 720px
+     window the body's bottom sat at 883px, so the newest lines (the ones the
+     panel is opened FOR) were below the window while the body's own scroller
+     believed it was 560px tall. */
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--line);
+  background: var(--panel);
+  /* Cap relative to the window so the panel can't push the titlebar/workspace
+     off-screen on a short window. */
+  max-height: calc(60 * var(--vh));
+}
+
+.panel-resize {
+  position: absolute;
+  top: -3px;
+  left: 0;
+  right: 0;
+  height: 7px;
+  cursor: row-resize;
+  z-index: 5;
+}
+
+.panel-resize.dragging {
+  background: color-mix(in srgb, var(--accent) 30%, transparent);
+}
+
+.panel-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  /* Tall enough (and inset enough) that the label and chevron clear
+     the window's rounded bottom corners on macOS. */
+  height: 34px;
+  padding: 0 20px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.panel-bar .side-title {
+  margin: 0;
+  padding: 0;
+}
+
+/* Same metrics as .side-title (11px, line-height 1, mono) so the two
+   labels share a baseline under the bar's center alignment. */
+.panel-count {
+  font: 11px/1 var(--mono);
+  color: var(--muted);
+}
+
+/* The cost chip is a BUTTON (it opens the Usage dialog); its button reset
+   lives in the SAME rule as its metrics. A second `.panel-cost` block later in
+   the file with `font: inherit` undoes the 11px mono here and renders the
+   chips in the 14px body face — which is why style.test.ts refuses a selector
+   declared twice. */
+.panel-cost {
+  font: 11px/1 var(--mono);
+  color: var(--muted);
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+}
+
+/* Beside the spend figure, matching it — the two are one readout of what this
+   session consumed. Its own rule rather than a shared class because the token
+   chip appears without the cost chip when the agent reports no money. */
+.panel-tokens {
+  font: 11px/1 var(--mono);
+  color: var(--muted);
+  margin-right: 8px;
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+}
+
+.panel-cost:hover,
+.panel-tokens:hover {
+  text-decoration: underline;
+}
+
+/* Sits beside the spend figure it resets. Quiet by default — it is an escape
+   hatch, not an action to invite — but plainly a control on hover. */
+.panel-reset-spend {
+  flex: none;
+  margin-right: 12px;
+  padding: 2px 7px;
+  font-size: 11px;
+  color: var(--muted);
+  background: none;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+.panel-reset-spend:hover {
+  color: var(--text);
+  border-color: var(--accent);
+}
+
+/* The usage-limit hold: loud enough to explain a silent queue, calm enough to
+   live in the bar — the pause is recoverable, not a failure. */
+/* The holds row: the queue-wide pause and the per-run park chips, below the
+   bar rather than in it. Wrapping is the point — chips are ~500px each, and
+   in a single-line bar three of them would clip every Resume/Cancel button to
+   zero visible pixels (the controls sit at each chip's right end, and
+   overflow cuts from the right). Here N holds wrap onto new lines instead. */
+.panel-holds {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
+  padding: 0 20px 8px;
+}
+
+.panel-paused {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  /* line-height 1 keeps the chip's glyphs on the shared 11px/1 baseline —
+     inherited `normal` (~17px) would center the BOX but sit the text ~3px lower. */
+  font: 11px/1 var(--mono);
+  color: var(--danger);
+  min-width: 0;
+}
+
+/* The label is what shrinks; the buttons never do (flex: none below). An
+   ellipsis on the CHIP would swallow the controls before the prose — backwards. */
+.panel-hold-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.panel-resume {
+  flex: none; /* a shrinking hold chip gives up label text, never its controls */
+  font: 11px/1 var(--mono);
+  /* Even padding: with line-height 1 the pill centers its label exactly,
+     keeping the button text on the bar's shared baseline. */
+  padding: 3px 8px;
+  border: 1px solid color-mix(in srgb, var(--danger) 45%, transparent);
+  border-radius: var(--radius);
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
+}
+
+/* The module card's park controls — the same affordance as the panel chips,
+   sized for the card's 11px activity line. The row WRAPS: the sidebar can be
+   dragged narrow, and a nowrap row would push Cancel past the card's edge —
+   the exact controls-clipped-first failure the panel's holds row exists to
+   prevent. */
+.mod-parked-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.mod-parked {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+.mod-parked .mod-elapsed {
+  flex: none;
+}
+.mod-park-btn {
+  flex: none;
+  font: 10px/1 var(--mono);
+  padding: 2px 6px;
+  border: 1px solid color-mix(in srgb, var(--danger) 45%, transparent);
+  border-radius: var(--radius);
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
+}
+.mod-park-btn:hover {
+  background: color-mix(in srgb, var(--danger) 22%, transparent);
+}
+
+.panel-resume:hover {
+  background: color-mix(in srgb, var(--danger) 20%, transparent);
+}
+
+/* The prompt viewer: a template read verbatim off disk, so mono + pre-wrap —
+   soft wrap keeps long prompt paragraphs readable without a horizontal
+   scrollbar, and the inner scroll keeps the dialog itself fixed-size. */
+/* One class, declared after the base .dialog (the modal layer section near
+   the top) — see the rule there. The dry run, run history and usage dialogs
+   compose with this class and are declared after it, so their wider widths
+   win on source order. */
+.prompt-dialog {
+  width: min(760px, calc(92 * var(--vw)));
+  max-height: calc(80 * var(--vh));
+  display: flex;
+  flex-direction: column;
+}
+
+.prompt-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.prompt-head h2 {
+  margin: 0;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.prompt-contract {
+  margin: 6px 0 10px;
+}
+/* Focusable so the keyboard can scroll it; ring inside the box. */
+.prompt-pre:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.prompt-pre {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  margin: 0;
+  padding: 12px 16px 12px 12px; /* right: the shared gutter to the scrollbar */
+  font-size: 12px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  word-break: break-word;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.confirm-extra {
+  display: inline-block;
+  margin: 2px 0 10px;
+  font-size: 12px;
+}
+
+.bottompanel.live .panel-bar .side-title {
+  color: var(--accent);
+}
+
+.panel-bar-spacer {
+  flex: 1;
+}
+
+.panel-body {
+  /* height is inline (drag-resizable); this is the fallback. Shrinks under
+     .bottompanel's viewport cap — see there. */
+  height: 190px;
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  border-top: 1px solid var(--line);
+  padding: 8px 12px;
+  font-size: 12px;
+}
+
+.log-line {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  padding: 1px 0;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.log-time {
+  flex: none;
+  font-size: 11px;
+  opacity: 0.85; /* ~4:1 on the panel; 0.7 sat at ~3.2:1 */
+}
+
+.log-proj {
+  flex: none;
+  font-size: 11px;
+  width: 104px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.log-mod {
+  flex: none;
+  font-size: 11px;
+  color: var(--text);
+}
+
+.log-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.log-line.done .log-text {
+  color: var(--fresh);
+}
+
+.log-link {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: color-mix(in srgb, var(--fresh) 45%, transparent);
+}
+
+.log-link:hover {
+  filter: brightness(1.2);
+}
+
+.log-line.error .log-text,
+.log-line.warn .log-text {
+  color: var(--danger);
+  /* These are the lines a reader opens the panel FOR; they wrap rather than
+     lose their tail (the stream's info/event lines stay one line each). */
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+}
+
+/* Between the lines restored from a previous session and this session's. */
+.log-divider {
+  margin: 6px 0;
+  padding: 2px 0;
+  border-top: 1px dashed var(--line);
+  font: 10px/1.6 var(--mono);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  text-align: center;
+}
+
+/* ---- misc typography & shared bits */
+
+h1 {
+  font-size: 22px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  margin: 0 0 14px;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.mono {
+  font-family: var(--mono);
+}
+
+.small-text {
+  font-size: 12px;
+}
+
+.error {
+  color: var(--danger);
+  border: 1px solid color-mix(in srgb, var(--danger) 40%, transparent);
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
+  border-radius: var(--radius);
+  padding: 8px 12px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+/* The keyboard-reachable dismiss on the error banner and the toasts. Those
+   surfaces stay click-anywhere for the mouse; this is what makes dismissing them
+   possible without one, which a bare clickable <div> never was. Sized to the
+   text so it reads as an affordance rather than a control bar. */
+.msg-dismiss {
+  margin-left: auto;
+  flex: none;
+  /* A square, geometrically centered control: the lucide icon inside cannot
+     drift off the text baseline the way a font's × glyph does, and the faint
+     resting background is what makes it READ as a button at a glance. */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: color-mix(in srgb, currentColor 9%, transparent);
+  color: inherit;
+  opacity: 0.85;
+  cursor: pointer;
+}
+.msg-dismiss:hover {
+  opacity: 1;
+  background: color-mix(in srgb, currentColor 18%, transparent);
+}
+.msg-dismiss:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  opacity: 1;
+}
+
+.empty {
+  border: 1px dashed var(--line);
+  border-radius: var(--radius);
+  padding: 40px;
+  text-align: center;
+  max-width: 560px;
+  margin: calc(10 * var(--vh)) auto 0;
+}
+
+/* ---- guided first run */
+
+.firstrun {
+  max-width: 640px;
+  margin: calc(8 * var(--vh)) auto 0;
+}
+.firstrun-card {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel);
+  padding: 26px 28px;
+}
+.firstrun-head {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+}
+.firstrun-spark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 9px;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+}
+.firstrun-head-text h2 {
+  margin: 2px 0 6px;
+  font-size: 17px;
+}
+.firstrun-head-text p {
+  margin: 0;
+  line-height: 1.5;
+}
+.firstrun-progress {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 20px 0 6px;
+}
+.firstrun-bar {
+  flex: 1;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--panel-2);
+  overflow: hidden;
+}
+.firstrun-bar-fill {
+  height: 100%;
+  background: var(--fresh);
+  border-radius: 3px;
+  transition: width 0.3s ease;
+}
+.firstrun-count {
+  flex: none;
+  font: 600 11px/1 var(--mono);
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+.firstrun-steps {
+  list-style: none;
+  margin: 14px 0 22px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.firstrun-step {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 12px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+}
+.firstrun-step.is-ready {
+  border-color: color-mix(in srgb, var(--accent) 25%, transparent);
+  background: color-mix(in srgb, var(--accent) 5%, transparent);
+}
+.firstrun-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  color: var(--muted);
+}
+.firstrun-step.is-read .firstrun-icon {
+  color: var(--accent-ink);
+  background: var(--fresh);
+}
+.firstrun-step.is-ready .firstrun-icon,
+.firstrun-step.is-running .firstrun-icon {
+  color: var(--accent);
+}
+.firstrun-num {
+  font: 600 12px/1 var(--mono);
+}
+.firstrun-step.is-pending .firstrun-num {
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+}
+.firstrun-spin {
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* report open: spinner while ReadReport is in flight (no more blank flash) */
+.report-loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: calc(40 * var(--vh));
+}
+.spinner {
+  width: 24px;
+  height: 24px;
+  border: 2px solid var(--line);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+}
+
+.firstrun-step-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.firstrun-step-name {
+  font-weight: 600;
+}
+.firstrun-step.is-read .firstrun-step-name {
+  color: var(--muted);
+}
+.firstrun-step-desc {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.firstrun-open {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent);
+  background: transparent;
+  border-color: color-mix(in srgb, var(--accent) 35%, transparent);
+}
+.firstrun-open:hover {
+  border-color: var(--accent);
+}
+.firstrun-generating {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.firstrun-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+}
+.firstrun-step.is-failed .firstrun-icon,
+.firstrun-step.is-parked .firstrun-icon {
+  color: var(--danger);
+}
+.firstrun-cancel {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  color: var(--muted);
+  text-decoration: underline;
+  cursor: pointer;
+}
+.firstrun-cancel:hover {
+  color: var(--text);
+}
+.firstrun-actions .primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.firstrun-dismiss {
+  margin-left: auto;
+  background: transparent;
+  border-color: transparent;
+  color: var(--muted);
+  padding: 7px 8px;
+}
+.firstrun-dismiss:hover {
+  color: var(--text);
+  border-color: transparent;
+}
+
+/* ---- knowledge-health dashboard (project home when no report is open) */
+
+.health {
+  max-width: 860px;
+  margin: calc(4 * var(--vh)) auto 0;
+  padding-bottom: 40px;
+}
+
+/* Wraps: with the sidebar open on a laptop window the content pane is ~400px,
+   and a nowrap head squeezed the summary into a one-word-per-line column
+   beside the fixed-width actions. The text keeps a readable minimum and the
+   actions drop under it when there is no room beside. */
+.health-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: center;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel);
+  padding: 20px 22px;
+}
+.health-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 9px;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+}
+.health-head-main {
+  flex: 1 1 260px;
+  min-width: 0;
+  display: flex;
+  gap: 14px;
+  align-items: center;
+}
+.health-head-text {
+  flex: 1;
+  min-width: 0;
+}
+.health-head-text h2 {
+  margin: 2px 0 6px;
+  font-size: 17px;
+}
+.health-head-text p {
+  margin: 0;
+  line-height: 1.5;
+}
+.health-head-actions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto; /* hugs the right edge, on the same line or the next */
+}
+.health-regen-all,
+.health-export {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.health-group {
+  margin-top: 22px;
+}
+.health-empty {
+  margin-top: 24px;
+  line-height: 1.5;
+}
+.health-allclear {
+  margin-top: 24px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--fresh);
+  line-height: 1.5;
+}
+/* The "N up to date" collapse toggle reuses .health-cat's type; add button reset. */
+.health-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 2px;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+.health-toggle:hover:not(:disabled) {
+  color: var(--text);
+}
+.health-cat {
+  margin: 0 0 6px;
+  padding: 0 2px;
+  font: 600 11px/1 var(--mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.health-rows {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+/* Same wrap rule as the head: the name keeps a readable column and the
+   meta + actions move under it on a narrow pane instead of crushing it. */
+.health-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 11px 14px;
+  border-top: 1px solid var(--line);
+}
+.health-row:first-child {
+  border-top: none;
+}
+.health-row:hover {
+  background: color-mix(in srgb, var(--text) 3%, transparent);
+}
+.health-status {
+  flex: none;
+  display: grid;
+  place-items: center;
+}
+.health-status.s-current {
+  color: var(--fresh);
+}
+.health-status.s-stale {
+  color: var(--danger);
+}
+.health-status.s-missing {
+  color: var(--muted);
+}
+.health-status.s-running {
+  color: var(--accent);
+}
+/* Parked reads like every other park surface (the panel chips, the card's
+   Resume row, the guide's step): danger-tinted, it waits on a click. Unknown
+   is muted on purpose — "didn't look" must not borrow a verdict's colour
+   ([18]). Both rules are load-bearing: without them a parked icon renders in
+   the body text colour and its badge in the same grey as missing. */
+.health-status.s-parked {
+  color: var(--danger);
+}
+.health-status.s-unknown {
+  color: var(--muted);
+}
+.health-spin {
+  animation: spin 0.8s linear infinite;
+}
+.health-row-text {
+  flex: 1 1 180px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.health-row-name {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 500;
+}
+.health-row-desc {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.health-unread {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.health-meta {
+  flex: none;
+  margin-left: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+  text-align: right;
+}
+.health-badge {
+  font: 600 10px/1 var(--mono);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 3px 7px;
+  border-radius: 4px;
+  color: var(--muted);
+  background: color-mix(in srgb, var(--muted) 14%, transparent);
+}
+.health-badge.b-current {
+  color: var(--fresh);
+  background: color-mix(in srgb, var(--fresh) 14%, transparent);
+}
+.health-badge.b-stale {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 14%, transparent);
+}
+.health-badge.b-running {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+.health-badge.b-parked {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 14%, transparent);
+}
+.health-badge.b-unknown {
+  color: var(--muted);
+  background: color-mix(in srgb, var(--muted) 14%, transparent);
+}
+.health-sub {
+  color: var(--muted);
+}
+.health-actions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+/* A park's Resume/Cancel pair, one per parked run. */
+.health-park {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.health-open,
+.health-run {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 9px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+/* ---- signature element: the commit stamp */
+
+.stamp {
+  display: inline-block;
+  font: 600 11px/1 var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent);
+  border: 1px dashed color-mix(in srgb, var(--accent) 55%, transparent);
+  border-radius: 4px;
+  padding: 4px 7px;
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  white-space: nowrap;
+}
+
+/* ---- buttons */
+
+button {
+  font: inherit;
+  color: var(--text);
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 7px 14px;
+  cursor: pointer;
+}
+
+button:hover:not(:disabled) {
+  border-color: var(--muted);
+}
+
+/* Underline tabs (sidebar / report-sibling / help-modal) use a border-bottom
+   as their active indicator, so the generic button-hover border repaint above
+   must not recolor it. These out-specify `button:hover:not(:disabled)`. */
+.side-tab:hover:not(.active),
+.report-tab:hover:not(.active),
+.help-tab:hover:not(.active) {
+  border-bottom-color: transparent;
+}
+.side-tab.active:hover,
+.report-tab.active:hover,
+.help-tab.active:hover {
+  border-bottom-color: var(--accent);
+}
+
+button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+
+button.primary:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+button.danger {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: #fff;
+  font-weight: 600;
+}
+
+button.danger:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+button.small {
+  padding: 5px 10px;
+  font-size: 12px;
+}
+
+/* ---- staleness banner */
+
+.banner {
+  display: flex;
+  /* Mixed-size items (SHA pill, message, hint, buttons) centred on one axis so
+     nothing rides high or low. WRAPS: with the sidebar open on a laptop window
+     the content pane is ~400px, and the fixed-width pieces (pill, hint, the
+     action, dismiss) alone filled a nowrap row, squeezing the message to
+     nothing; the actions drop to a second line instead. */
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  border-radius: var(--radius);
+  padding: 10px 14px;
+  margin-bottom: 16px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+}
+
+.banner.fresh {
+  border-color: color-mix(in srgb, var(--fresh) 35%, transparent);
+}
+
+.banner.fresh .stamp {
+  color: var(--fresh);
+  border-color: color-mix(in srgb, var(--fresh) 55%, transparent);
+  background: color-mix(in srgb, var(--fresh) 8%, transparent);
+}
+
+.banner.stale {
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  background: color-mix(in srgb, var(--accent) 7%, var(--panel));
+}
+
+/* The check failed: a quiet line like .current, but marked — an empty slot
+   would read as "current", the one thing this surface must not say. */
+.banner.unverified {
+  border-color: transparent;
+  background: transparent;
+  padding: 2px 2px 0;
+  margin-bottom: 10px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.banner.unverified > svg {
+  flex: none;
+  color: var(--danger);
+}
+
+/* Healthy steady state: a quiet status line, no box — the prominent
+   .fresh/.stale treatments are reserved for states that want attention. */
+.banner.current {
+  border-color: transparent;
+  background: transparent;
+  padding: 2px 2px 0;
+  margin-bottom: 10px;
+  font-size: 12px;
+}
+
+.banner.current .stamp {
+  color: var(--fresh);
+  border-color: color-mix(in srgb, var(--fresh) 45%, transparent);
+  background: color-mix(in srgb, var(--fresh) 8%, transparent);
+}
+
+.banner button {
+  margin-left: auto;
+}
+
+/* The row's pieces under pressure: the message is the one thing that may
+   wrap, so it alone shrinks; the SHA pill and the action keep their width
+   ("What changed?" never breaks in two). The pill stays on the row's centre
+   axis with everything else: the tallest item is the 31px action button, so
+   a top-aligned pill would ride high on every single-line banner. */
+.banner .stamp {
+  flex: none;
+}
+.banner .banner-msg {
+  flex: 1 1 200px; /* a readable minimum before the row wraps */
+  min-width: 0;
+}
+.banner .primary {
+  flex: none;
+  white-space: nowrap;
+}
+
+/* only the first trailing button claims the free space and pushes the
+   action group to the right edge; the rest sit one gap apart, not split
+   across the row */
+.banner button + button {
+  margin-left: 0;
+}
+
+/* ---- report list (sidebar Reports tab) */
+
+.rlist-row {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  background: none;
+  border: none;
+  border-radius: 5px;
+  /* Right: room for the hover-revealed pin (right: 30px) and delete (right:
+     6px) that .rlist-row-wrap positions over the row — without it they painted
+     over the title's last ~42px on hover (measured). */
+  padding: 6px 54px 6px 8px;
+  text-align: left;
+  min-width: 0;
+  cursor: pointer;
+}
+
+/* Highlight is driven by the wrapper, not the row button, so hovering the
+   absolutely-positioned delete icon (a sibling of the button) keeps the row
+   highlighted rather than dropping it. `:not(.active)` lets the active row
+   keep its accent tint on hover. */
+.rlist-row-wrap:hover .rlist-row:not(.active) {
+  background: var(--panel-2);
+}
+
+.rlist-row.active {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+.rlist-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rlist-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.rlist-row.active .rlist-meta .mono {
+  color: var(--accent);
+}
+
+/* grouped runs (G2): one row per module, earlier runs behind an expander */
+.rlist-group {
+  display: flex;
+  flex-direction: column;
+}
+.rlist-expand {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0 0 0 10px;
+  padding: 3px 6px;
+  background: none;
+  border: none;
+  border-radius: 5px;
+  font-size: 11px;
+  color: var(--muted);
+  cursor: pointer;
+}
+.rlist-expand-row:hover .rlist-expand {
+  color: var(--text);
+}
+.rlist-subrow {
+  margin-left: 14px;
+  border-left: 1px solid var(--line);
+  border-radius: 0;
+  padding-top: 4px;
+  padding-bottom: 4px;
+  padding-right: 30px; /* only the delete control on an earlier run */
+}
+
+/* "generated before the current HEAD" marker — one treatment used in
+   every context (reports list, module chips, report header), so the
+   SHA itself keeps its context color and the icon alone signals stale */
+.vintage-mark {
+  display: inline-flex;
+  align-items: center;
+  color: var(--accent);
+  flex: none;
+  vertical-align: middle; /* aligns the icon in inline contexts (chips) */
+}
+
+/* dirty-tree mark — sits beside the commit stamp and qualifies it: the agent
+   read a working tree that differed from this commit. Muted, not danger: it is
+   a caveat about scope, not a defect (the report is exactly as good as it ever
+   was — it just describes more than the commit). */
+.dirty-mark {
+  display: inline-flex;
+  align-items: center;
+  color: var(--muted);
+  flex: none;
+  vertical-align: middle;
+}
+
+/* human "reviewed" mark — the header toggle and the sidebar-row badge */
+.reviewed-btn.reviewed {
+  color: var(--accent);
+}
+.reviewed-mark {
+  display: inline-flex;
+  align-items: center;
+  color: var(--accent);
+  flex: none;
+  vertical-align: middle;
+}
+
+/* keeps the stale marker tight against its SHA and vertically centered,
+   in both the report header and the reports list */
+.stamp-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.chip .vintage-mark {
+  margin-right: 3px;
+}
+
+/* The tab summary ("N reports · $X", "N modules"), anchored under the list
+   (outside the scroller): centred, and vertically centred in its own box —
+   a flex row with symmetric padding, so the text sits mid-way between the
+   rule above it and the sidebar's bottom edge rather than riding high. */
+.side-foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 30px;
+  padding: 0 10px;
+  border-top: 1px solid var(--line);
+  line-height: 1;
+}
+/* Sort + group pickers: a pinned row between the filter and the scroller
+   (same side margins as .side-filter), so it stays while the list scrolls.
+   Wraps at narrow sidebar widths (min 220px cannot fit two triggers side by
+   side) instead of overflowing the rail. */
+.rlist-controls {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 10px 0;
+}
+/* Two equal columns that become two full-width rows when the rail is too
+   narrow for both: each picker grows from a 110px basis, so below ~226px of
+   row width the second one wraps and both stretch to the full row. The
+   container, not the selected label, decides the width, so a pick never
+   shifts anything. */
+.rlist-controls .select-wrap {
+  flex: 1 1 110px;
+  min-width: 0;
+}
+/* Compact trigger variant for the Reports-tab pickers: summary-row sized and
+   full width of its column (the base .select-trigger is width: 100%). */
+.select-trigger.rlist-sort {
+  font: 11px var(--mono);
+  color: var(--muted);
+  background: var(--panel-2);
+  padding: 3px 7px;
+}
+.select-trigger.rlist-sort:hover {
+  color: var(--text);
+}
+/* The trigger sits at the sidebar's right edge and the popover is wider than
+   it (sized to its longest label), so the default left-anchored popover runs
+   past the .side-scroll edge and is clipped. Anchor it right so it grows
+   leftward into the summary row instead. */
+.rlist-controls .select-pop {
+  left: auto;
+  right: 0;
+}
+/* A grouped Reports list borrows the Modules tab's section header. */
+.rlist-section + .rlist-section {
+  margin-top: 8px;
+}
+.rlist-section-header {
+  margin-bottom: 2px;
+}
+
+/* Reports-tab filter chip (Unread) + bulk mark-all-read. */
+.rlist-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0 8px 8px;
+}
+.rlist-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  font-size: 11px;
+  border-radius: 999px;
+  background: none;
+  border: 1px solid var(--line);
+  color: var(--muted);
+  cursor: pointer;
+}
+.rlist-chip:hover {
+  color: var(--text);
+}
+.rlist-chip.unread.active {
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+  color: var(--accent);
+}
+.rlist-markread {
+  background: none;
+  border: none;
+  padding: 3px 4px;
+  font-size: 11px;
+  color: var(--muted);
+  cursor: pointer;
+}
+.rlist-markread:hover {
+  color: var(--text);
+  text-decoration: underline;
+}
+
+/* escape hatch shown when the unread filter hides every report — so the
+   filtered-empty state is never a dead end */
+.rlist-clearfilter {
+  display: block;
+  margin-top: 8px;
+  padding: 0;
+  background: none;
+  border: none;
+  color: var(--accent);
+  cursor: pointer;
+}
+.rlist-clearfilter:hover {
+  text-decoration: underline;
+}
+
+/* unread report (never opened since it last changed): an accent dot before the
+   title in the reports list, plus a slightly heavier title. Only the group's
+   current run carries this — earlier runs are history. */
+.rlist-dot {
+  display: inline-block;
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  vertical-align: middle;
+}
+.rlist-title .rlist-dot {
+  margin-right: 6px;
+}
+.rlist-row.unread .rlist-title {
+  font-weight: 700;
+}
+
+/* per-row delete: hover-revealed trash at the row's right edge. Lives on a
+   wrapper (a sibling of the row button) so we never nest button-in-button. */
+.rlist-row-wrap {
+  position: relative;
+  min-width: 0;
+}
+.rlist-del {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+  border: none;
+  border-radius: 5px;
+  background: none;
+  color: var(--muted);
+  opacity: 0;
+  cursor: pointer;
+  transition: opacity 0.1s ease;
+}
+.rlist-row-wrap:hover .rlist-del,
+.rlist-del:focus-visible {
+  opacity: 1;
+}
+.rlist-del:hover {
+  color: var(--danger);
+}
+
+/* "N earlier runs" toggle + a bulk delete-earlier trash (keeps the latest).
+   The highlight is on the row so it spans both controls and stays put when the
+   trash itself is hovered. */
+.rlist-expand-row {
+  display: flex;
+  align-items: center;
+  margin-bottom: 2px;
+  border-radius: 5px;
+}
+.rlist-expand-row:hover {
+  background: var(--panel-2);
+}
+.rlist-expand-row .rlist-expand {
+  flex: 1;
+}
+.rlist-del-earlier {
+  display: flex;
+  align-items: center;
+  margin: 0 8px 0 4px;
+  padding: 3px 6px;
+  border: none;
+  border-radius: 5px;
+  background: none;
+  color: var(--muted);
+  opacity: 0;
+  cursor: pointer;
+  transition: opacity 0.1s ease;
+}
+.rlist-expand-row:hover .rlist-del-earlier,
+.rlist-del-earlier:focus-visible {
+  opacity: 1;
+}
+.rlist-del-earlier:hover {
+  color: var(--danger);
+}
+
+/* commits that have stored reports */
+.commit-doc {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  opacity: 0.8;
+}
+
+/* ---- params dialog */
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+input {
+  font: 13px var(--mono);
+  color: var(--text);
+  background-color: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 8px 10px;
+}
+
+/* Checkboxes and radios stay NATIVE controls, tinted to the theme: the text
+   field rule above would otherwise hand them a padding, a border and a mono
+   font. Chromium ignores those on a native checkbox (measured); WKWebView and
+   WebKitGTK are not verified to. ONE rule for every site — the handbook's
+   rows and format radios, the run history's scope box, Settings' toggles —
+   rather than a partial reset per site, which drifts. */
+input[type="checkbox"],
+input[type="radio"] {
+  width: auto;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  accent-color: var(--accent);
+}
+
+/* ---- the app's dropdown control (components/Select.tsx) ----
+   A custom trigger+listbox instead of native <select>: the page cannot style
+   a native select's face (WebKitGTK paints the GTK widget over the CSS) or
+   its popup position (macOS opens it OVER the control), and a real icon
+   chevron aligns where a background-gradient one never quite did. Same
+   popover pattern as .picker-pop / .toc-menu. */
+.select-wrap {
+  position: relative;
+}
+
+.select-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  font: 13px var(--mono);
+  text-align: left;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 8px 10px;
+  cursor: pointer;
+}
+
+/* Focus parity with the inputs beside it (.set-field input:focus et al.).
+   The `button.` prefix out-specifies the global `button:hover:not(:disabled)`
+   border repaint (0,2,1 vs a bare class+pseudo's 0,2,0) — the same fight the
+   underline tabs carry — so hovering a keyboard-focused trigger keeps the
+   focus ring. */
+button.select-trigger:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.select-trigger:disabled {
+  color: var(--muted);
+  cursor: not-allowed;
+}
+
+.select-value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.select-chevron {
+  flex: none;
+  color: var(--muted);
+}
+
+.select-pop {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  min-width: 100%;
+  max-height: calc(40 * var(--vh));
+  overflow-y: auto;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+  padding: 4px;
+  z-index: 60;
+}
+
+/* Flipped above the trigger when the list won't fit below (Select measures on
+   open) — the shell never scrolls as a whole, so an off-viewport tail would
+   be unreachable. */
+.select-pop.up {
+  top: auto;
+  bottom: calc(100% + 4px);
+}
+
+.select-opt {
+  display: block;
+  width: 100%;
+  font: 12px var(--mono);
+  text-align: left;
+  color: var(--text);
+  background: none;
+  border: none;
+  border-radius: 5px;
+  padding: 6px 8px;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.select-opt:hover,
+.select-opt:focus {
+  background: var(--panel-2);
+}
+.select-empty {
+  padding: 6px 8px;
+}
+
+.select-opt[aria-selected="true"] {
+  color: var(--accent);
+}
+
+/* The gated Generate: pointer-events off while disabled so hover reaches the
+   wrapper's "why disabled" title (see .repo-review-btn:disabled — same gotcha,
+   native titles on disabled buttons don't fire hover in WKWebView). */
+.gen-wrap .primary:disabled {
+  pointer-events: none;
+}
+
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* ---- source code viewer (cited file:line peek, read-only) */
+.codeview {
+  width: min(1000px, calc(94 * var(--vw)));
+  height: min(calc(86 * var(--vh)), 900px);
+  padding: 0;
+  gap: 0;
+  overflow: hidden; /* clip the code area to the dialog's rounded corners */
+}
+.cv-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 14px;
+  border-bottom: 1px solid var(--line);
+}
+.cv-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0; /* let the path ellipsize instead of shoving the actions off */
+  color: var(--muted);
+}
+.cv-path {
+  font: 12px var(--mono);
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* ":N" is a button: it re-centres the cited line after the reader scrolled away. */
+.cv-lineno {
+  font: 12px var(--mono);
+  color: var(--accent);
+  flex: none;
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+}
+.cv-lineno:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+.cv-count {
+  font: 11px var(--mono);
+  flex: none;
+}
+.cv-copy {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  padding: 3px 5px;
+  background: none;
+  border: none;
+  color: var(--muted);
+  border-radius: 4px;
+}
+.cv-copy:hover {
+  color: var(--text);
+  background: var(--panel-2);
+}
+.cv-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+}
+.cv-sha {
+  font: 11px var(--mono);
+}
+.cv-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  padding: 5px 10px;
+}
+.cv-close {
+  display: inline-flex;
+  padding: 4px;
+  color: var(--muted);
+}
+.cv-body {
+  /* The one declaration of the row height: .cv-row uses it, and CodeViewer
+     READS it (getComputedStyle) for the virtualizer, so the two cannot drift. */
+  --cv-row-h: 19px;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding-right: 16px; /* the shared gutter between content and scrollbar */
+  background: var(--bg);
+  font: 12px var(--mono);
+  line-height: var(--cv-row-h);
+  tab-size: 4;
+}
+/* Focusable so the keyboard can scroll the code (the header buttons are not
+   its scroll ancestor); the ring is drawn inside so it is not clipped by the
+   dialog's overflow:hidden. */
+.cv-body:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.cv-msg {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 24px;
+  line-height: 1.5;
+}
+.cv-err {
+  color: var(--danger);
+}
+/* Virtualized rows: an inline-height spacer scrolls, and .cv-rows is the
+   translated window of currently-mounted rows (windowing math in CodeViewer). */
+.cv-rows {
+  will-change: transform;
+}
+.cv-row {
+  display: flex;
+  height: var(--cv-row-h); /* fixed so index × row height positions every row */
+  min-width: max-content; /* grow to the line so the active-row tint spans it */
+}
+.cv-ln {
+  flex: none;
+  box-sizing: content-box;
+  width: 5ch; /* fixed so every gutter aligns; fits files up to ~99,999 lines */
+  padding: 0 14px 0 10px;
+  text-align: right;
+  color: var(--muted);
+  opacity: 0.7;
+  user-select: none;
+}
+.cv-src {
+  flex: 1;
+  white-space: pre;
+  padding-right: 16px;
+  color: var(--text);
+}
+.cv-row-active {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+.cv-row-active .cv-ln {
+  color: var(--accent);
+  opacity: 1;
+}
+.cv-foot {
+  padding: 8px 14px;
+  border-top: 1px solid var(--line);
+  line-height: 1.5;
+}
+/* syntax tokens (colors are theme vars set in the palette blocks up top) */
+.hl-com {
+  color: var(--hl-com);
+  font-style: italic;
+}
+.hl-str {
+  color: var(--hl-str);
+}
+.hl-num {
+  color: var(--hl-num);
+}
+.hl-kw {
+  color: var(--hl-kw);
+  font-weight: 600;
+}
+.hl-typ {
+  color: var(--hl-typ);
+}
+
+/* ---- export-handbook dialog (section curation + HTML/PDF format) */
+.handbook-dialog {
+  width: min(540px, calc(92 * var(--vw)));
+}
+.hbd-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.hbd-selectall {
+  font-size: 12px;
+  padding: 5px 10px;
+}
+.hbd-format {
+  display: flex;
+  gap: 6px;
+}
+.hbd-format label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--muted);
+  padding: 5px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  cursor: pointer;
+}
+.hbd-format label.active {
+  color: var(--text);
+  border-color: var(--accent);
+}
+.hbd-list {
+  list-style: none;
+  margin: 0;
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: calc(44 * var(--vh));
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+}
+.hbd-list li {
+  margin: 0;
+}
+.hbd-list label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 9px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 13px;
+}
+.hbd-list label:hover {
+  background: var(--panel-2);
+}
+.hbd-title {
+  flex: 1;
+  color: var(--text);
+}
+.hbd-cat {
+  font: 11px var(--mono);
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+/* ---- review-a-branch dialog */
+.review-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 18px 0;
+}
+
+.review-fields label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.review-fields .select-wrap {
+  width: 100%;
+  /* The popover sizes to the WRAP (min-width: 100%), while .hdr-select caps
+     only the trigger — capping the wrap too keeps the listbox flush with the
+     trigger instead of extending past its right edge to the dialog's width. */
+  max-width: 220px;
+}
+
+/* ---- explain-a-file dialog (fuzzy file picker) */
+.explain-search {
+  width: 100%;
+  margin: 16px 0 8px;
+}
+.explain-count {
+  margin-bottom: 8px;
+}
+.explain-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: calc(46 * var(--vh));
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+}
+.explain-list li + li {
+  border-top: 1px solid var(--line);
+}
+/* The selected row is the one Enter runs — a paid action needs a visible
+   target (same highlight the palette uses). */
+.explain-file.sel {
+  background: var(--panel-2);
+}
+
+.explain-file {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 12px;
+  background: none;
+  border: none;
+  border-radius: 0;
+  text-align: left;
+  font: inherit;
+  color: var(--text);
+  cursor: pointer;
+}
+.explain-file svg {
+  flex: none;
+  color: var(--muted);
+}
+.explain-file-path {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--mono);
+  font-size: 12px;
+}
+.explain-file:hover {
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  color: var(--accent);
+}
+.explain-file:hover svg {
+  color: var(--accent);
+}
+.explain-empty {
+  padding: 14px 12px;
+}
+
+/* ---- reverse citation index ("what reports say about a file") */
+.fmx-dialog {
+  width: min(600px, calc(94 * var(--vw)));
+}
+.fmx-search-wrap {
+  position: relative;
+  margin: 14px 0 8px;
+}
+.fmx-search-icon {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+  pointer-events: none;
+}
+.fmx-search {
+  width: 100%;
+  padding-left: 32px;
+}
+.fmx-count {
+  margin-bottom: 8px;
+}
+.fmx-list {
+  list-style: none;
+  margin: 0;
+  padding: 0 16px 0 0; /* right: the shared gutter to the scrollbar */
+  max-height: calc(48 * var(--vh));
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+}
+.fmx-list li + li {
+  border-top: 1px solid var(--line);
+}
+/* The selected row is what Enter opens — same highlight as the palette and
+   the file picker. */
+.fmx-file.sel {
+  background: var(--panel-2);
+}
+.fmx-file {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 12px;
+  background: none;
+  border: none;
+  border-radius: 0;
+  text-align: left;
+  font: inherit;
+  color: var(--text);
+  cursor: pointer;
+}
+.fmx-file svg {
+  flex: none;
+  color: var(--muted);
+}
+.fmx-file-path {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--mono);
+  font-size: 12px;
+}
+.fmx-file:hover {
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  color: var(--accent);
+}
+.fmx-file:hover svg {
+  color: var(--accent);
+}
+.fmx-badge {
+  flex: none;
+  font: 11px var(--mono);
+  color: var(--muted);
+  background: var(--panel-2);
+  padding: 1px 7px;
+  border-radius: 999px;
+}
+.fmx-gap {
+  opacity: 0.7;
+  font-style: italic;
+}
+.fmx-empty {
+  padding: 14px 12px;
+}
+/* The detail view's head: back button left, close at the row's right edge. */
+.fmx-detail-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+.fmx-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 8px 3px 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.fmx-back:hover:not(:disabled) {
+  color: var(--accent);
+}
+.fmx-path {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 14px;
+  word-break: break-all;
+}
+.fmx-mentions {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0 16px 0 0; /* right: the shared gutter to the scrollbar */
+  max-height: calc(52 * var(--vh));
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.fmx-mention {
+  display: block;
+  width: 100%;
+  padding: 9px 11px;
+  text-align: left;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font: inherit;
+  color: var(--text);
+  cursor: pointer;
+}
+.fmx-mention:hover {
+  border-color: var(--accent);
+}
+.fmx-mention-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+.fmx-mention-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+  font-size: 13px;
+}
+.fmx-mention-meta {
+  flex: none;
+  font: 11px var(--mono);
+  color: var(--muted);
+}
+.fmx-snippet {
+  margin-top: 4px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.fmx-cite {
+  font-family: var(--mono);
+  font-size: 0.92em;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  padding: 0 3px;
+  border-radius: 3px;
+}
+.fmx-nogap {
+  margin-top: 10px;
+}
+
+/* ---- keyboard hints (kbd), shared by the palette, shortcuts + header */
+
+kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  font: 11px/1 var(--mono);
+  color: var(--muted);
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+
+/* ---- command palette (⌘K) */
+
+.palette-overlay {
+  place-items: start center;
+  padding-top: calc(12 * var(--vh));
+}
+
+.palette {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  width: min(600px, calc(92 * var(--vw)));
+  max-height: calc(62 * var(--vh));
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.4);
+}
+
+.pal-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.pal-search > svg {
+  color: var(--muted);
+  flex: none;
+}
+
+.pal-search input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: none;
+  padding: 2px 0;
+  font: 15px var(--sans);
+}
+
+.pal-search input:focus {
+  outline: none;
+}
+
+.pal-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 6px;
+}
+
+.pal-group-title {
+  font: 600 10px/1 var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+  padding: 8px 10px 4px;
+}
+
+.pal-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+  padding: 8px 10px;
+  border: none;
+  background: none;
+  border-radius: 6px;
+  color: var(--text);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.pal-item.sel {
+  background: var(--panel-2);
+}
+
+.pal-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pal-sub {
+  flex: none;
+  max-width: 46%;
+  color: var(--muted);
+  font: 11px var(--mono);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pal-hint {
+  flex: none;
+}
+
+.pal-empty {
+  padding: 20px 12px;
+  text-align: center;
+}
+
+.pal-foot {
+  display: flex;
+  gap: 16px;
+  padding: 8px 14px;
+  border-top: 1px solid var(--line);
+}
+
+.pal-foot span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* ---- keyboard shortcuts help */
+
+.shortcut-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.shortcut-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 9px 4px;
+  font-size: 13px;
+}
+
+.shortcut-row + .shortcut-row {
+  border-top: 1px solid var(--line);
+}
+
+.shortcut-keys {
+  display: inline-flex;
+  gap: 4px;
+  flex: none;
+}
+
+/* ---- how-to-use guide */
+
+.help-dialog {
+  position: relative;
+  /* Wide enough that a step's two sentences run three lines, not five: the
+     Guide is read once, and at 520px it read as a wall. */
+  width: min(600px, calc(92 * var(--vw)));
+  max-height: calc(85 * var(--vh));
+  /* Same shape as the Settings dialog: the tab PANEL scrolls (.help-panel),
+     the head and the tab row stay fixed; min-height: 0 lets it shrink. */
+  min-height: 0;
+}
+.help-panel {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 16px; /* same gutter as the Settings panel */
+}
+
+/* Corner close for a dialog with NO title row to sit in — Help, whose tab bar
+   would otherwise have to share a row with it. The host needs
+   `position: relative`. A dialog that HAS a heading should use .dialog-head
+   instead, so the two are aligned by layout rather than by matching offsets. */
+.dialog-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 1;
+}
+
+/* Title + close on one row. Flex rather than an absolutely-positioned corner
+   button: the close is then centred on the heading automatically and lands on
+   the content's right edge (the dialog's own padding), instead of depending on
+   a `top`/`right` pair that has to be re-tuned whenever the heading's size or
+   the dialog's padding changes. */
+.dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+
+.help-foot {
+  margin: 20px 0 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+  line-height: 1.55;
+}
+.help-foot kbd {
+  margin: 0 2px;
+}
+
+/* Help modal tab bar (Guide / Shortcuts): centered, with a full-width line
+   beneath (full-bleed past the dialog's 20px padding) and an accent underline
+   on the active tab. */
+.help-tabs {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  margin: 0 -20px 12px;
+  padding: 0 20px;
+  border-bottom: 1px solid var(--line);
+}
+.help-tab {
+  padding: 7px 14px;
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  margin-bottom: -1px; /* overlap the rail so the active underline meets it */
+  font-size: 13px;
+  color: var(--muted);
+  cursor: pointer;
+}
+.help-tab:hover:not(.active) {
+  color: var(--text);
+}
+.help-tab.active {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+  font-weight: 600;
+}
+
+.help-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  overflow-y: auto;
+  min-height: 0;
+  margin: 0 -4px;
+  padding: 2px 4px;
+}
+
+.help-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.help-step-icon {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+.help-step-text {
+  min-width: 0;
+}
+
+.help-step-text h3 {
+  margin: 4px 0 6px; /* face and weight come from .dialog-heading */
+}
+
+.help-step-text p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+
+.help-step-text strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.help-step-text code {
+  font: 11.5px var(--mono);
+  background: var(--panel-2);
+  border-radius: 4px;
+  padding: 1px 5px;
+}
+
+/* ---- header search launcher */
+
+.hdr-search {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  padding: 0 8px 0 10px;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  color: var(--muted);
+  font: 12px var(--sans);
+  cursor: pointer;
+}
+
+.hdr-search:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.hdr-search > svg {
+  flex: none;
+}
+
+.hdr-search span {
+  min-width: 88px;
+  text-align: left;
+}
+
+/* ---- run-complete toast (bottom-right, auto-dismissed) */
+
+.toast {
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--fresh);
+  border-radius: 8px;
+  padding: 12px 16px;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.3);
+  z-index: 60;
+  font-size: 13px;
+  /* Animate only the slide, never opacity: a run often finishes while
+     the app is backgrounded (page hidden → CSS animations frozen at 0%),
+     and the toast must still be fully visible when the user looks back. */
+  animation: toast-in 0.2s ease;
+}
+
+/* Error variant — re-point the accent stripe from success-green to danger. */
+.toast-err {
+  border-left-color: var(--danger);
+}
+
+@keyframes toast-in {
+  from {
+    transform: translateY(8px);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+.toast .link {
+  flex: none;
+  background: none;
+  border: none;
+  color: var(--accent);
+  font: 600 12px var(--sans);
+  padding: 0;
+  cursor: pointer;
+}
+
+.toast .link:hover {
+  text-decoration: underline;
+}
+
+/* ---- settings dialog */
+
+/* The Settings dialog must fit the window: its tabs have grown past what a
+   small window shows, and a dialog taller than the viewport is clipped by the
+   fixed overlay with no way to reach the bottom. Cap the dialog, let the tab
+   PANEL scroll, keep the head, the tab rail and the actions row fixed.
+   min-height: 0 on each flex level is what lets the panel shrink below its
+   content (a flex item's automatic minimum is its content height). */
+.settings-dialog {
+  width: min(680px, calc(92 * var(--vw)));
+  max-height: calc(88 * var(--vh));
+  min-height: 0;
+}
+
+.settings-layout {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: 18px;
+  align-items: stretch;
+}
+
+.settings-tabs {
+  flex: none;
+  width: 132px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border-right: 1px solid var(--line);
+  padding-right: 10px;
+}
+
+.settings-tab {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 10px;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.settings-tab:hover {
+  color: var(--text);
+  background: var(--panel-2);
+}
+
+.settings-tab.active {
+  color: var(--accent);
+  background: var(--panel-2);
+  font-weight: 600;
+}
+
+.settings-panel {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden; /* a too-wide control must shrink, never scroll the panel sideways */
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+  padding: 2px 16px 4px 2px; /* right: a gutter between the inputs and the scrollbar */
+}
+
+.settings-group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* Section headings inside a dialog (Settings' groups, Help's guide steps): real
+   headings in the body face, not the sidebar's small-caps label (.side-title),
+   which reads as a category tag rather than a title. ONE class for every
+   dialog, so the two cannot drift apart. Settings' groups of fields (Runs:
+   Limits / Spend / Notifications) are additionally separated by a rule so the
+   eye can find the seams. */
+.dialog-heading {
+  margin: 0;
+  font: 600 14px/1.3 var(--sans);
+  color: var(--text);
+}
+.settings-section + .settings-section {
+  border-top: 1px solid var(--line);
+  padding-top: 22px;
+}
+/* Hints wrap at a readable measure even though the dialog is wider. */
+.settings-panel .set-hint {
+  max-width: 62ch;
+}
+
+/* --- Settings' saved tabs (the config.json form): the rows are .set-kv
+   ("Labelled rows in Settings", below); the label and hint faces live here. --- */
+
+.set-label {
+  font-size: 13px;
+}
+
+.set-hint {
+  margin: 0;
+  line-height: 1.45;
+}
+
+/* The restart notice. Accent-toned rather than danger: nothing went wrong, but
+   it must not read as ordinary body text either — it is the difference between
+   "saved" and "in effect". */
+.set-note {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 6px;
+  color: var(--text);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+  line-height: 1.45;
+}
+
+.set-actions {
+  display: flex;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+.about-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.about-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+/* The rounded app-icon variant (frontend/src/assets/icon.png, from
+   assets/icons) — its corner radius is baked into the PNG. */
+.about-icon {
+  width: 56px;
+  height: 56px;
+  flex: none;
+}
+
+.about-brand {
+  font-size: 20px;
+  font-weight: 650;
+  letter-spacing: 0.01em;
+  color: var(--accent);
+}
+
+.about-version {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.about-tagline {
+  margin: 8px 0 0;
+  font-size: 13px;
+}
+
+.seg {
+  display: flex;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 3px;
+  gap: 3px;
+}
+
+.seg-btn {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: none;
+  border: none;
+  border-radius: 6px;
+  padding: 6px 10px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.seg-btn:hover {
+  color: var(--text);
+}
+
+.seg-btn.active {
+  background: var(--panel-2);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.swatches {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.swatch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 12px;
+  color: var(--muted);
+  text-transform: capitalize;
+}
+
+.swatch:hover {
+  color: var(--text);
+}
+
+.swatch.active {
+  border-color: var(--accent);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.swatch-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  flex: none;
+}
+
+/* ---- report view */
+
+.report {
+  margin: 0 auto;
+  transition: max-width 0.15s ease;
+}
+
+.report.readable {
+  max-width: 78ch;
+}
+
+.report.fullwidth {
+  max-width: none;
+}
+
+.report-head {
+  display: flex;
+  align-items: baseline;
+  /* WRAPS: the eight-button action cluster is ~264px wide, and in a ~330px
+     header (sidebar open, laptop window) a nowrap row left the title 52px —
+     "Project overview" rendered as four stacked fragments. The title keeps a
+     readable basis; when there is no room beside it the cluster drops to a
+     second row and `margin-left: auto` keeps it at the RIGHT edge (the
+     earlier objection to wrapping was space-between without that margin,
+     which left the cluster hugging the left edge under the title). */
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.report-head h1 {
+  margin: 0;
+}
+
+/* The title slot (a bare h1 in ReportView, .pub-title in the published pane):
+   flexible and shrinkable, so a long or unbroken title wraps within its own
+   column instead of forcing the row wider. */
+.report-head > h1,
+.report-head > .pub-title {
+  flex: 1 1 200px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* a run's outputs (c4 → context + container) as an underline tab bar sitting on
+   the report body's top edge — reads as "switch the content below". */
+.report-tabs {
+  display: flex;
+  gap: 4px;
+  margin: 6px 0 16px; /* gap below the rail so content isn't flush against tabs */
+  border-bottom: 1px solid var(--line);
+}
+.report-tab {
+  padding: 7px 12px;
+  font-size: 13px;
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  margin-bottom: -1px; /* overlap the rail so the active underline meets it */
+  color: var(--muted);
+  cursor: pointer;
+}
+.report-tab:hover:not(.active) {
+  color: var(--text);
+}
+.report-tab.active {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+  font-weight: 600;
+  cursor: default;
+}
+
+/* action cluster on the title row — never shrinks; on the same row or the
+   next, it hugs the right edge */
+.report-actions {
+  display: flex;
+  align-items: center;
+  flex: none;
+  margin-left: auto;
+  gap: 8px;
+}
+
+/* provenance line under the title: SHA · date · model · cost · citations,
+   dot-separated. Carries the header's bottom rule so it sits under both
+   rows. */
+.report-provenance {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 6px 0 20px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* Separator dots trail each item (except the last) rather than leading the
+   next one — so the dot before the citation pill sits in the previous
+   (transparent) item, never painted inside the pill's background. */
+.report-provenance > *:not(:last-child)::after {
+  content: "·";
+  margin-left: 8px;
+  color: var(--muted);
+  opacity: 0.55;
+}
+
+/* report actions menu (kebab in the header) */
+.report-menu-wrap {
+  position: relative;
+}
+
+.report-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  min-width: 170px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.3);
+  padding: 4px;
+  z-index: 40;
+}
+
+.report-menu-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: none;
+  border: none;
+  border-radius: 5px;
+  padding: 7px 9px;
+  font-size: 12px;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.report-menu-item:hover {
+  background: var(--panel-2);
+}
+
+/* Destructive menu item: red text on the menu's own surface — NOT the filled
+   `button.danger` treatment (used for dialog action buttons), which would
+   otherwise leak in via specificity and paint the whole row red. */
+.report-menu-item.danger {
+  color: var(--danger);
+  background: none;
+  font-weight: normal;
+}
+.report-menu-item.danger:hover {
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+}
+
+.report-menu-sep {
+  height: 1px;
+  margin: 4px 2px;
+  background: var(--line);
+}
+
+/* section table of contents (shown when a report has >2 headings) */
+.toc-wrap {
+  position: relative;
+}
+
+.toc-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  min-width: 200px;
+  max-width: 340px;
+  max-height: calc(60 * var(--vh));
+  overflow-y: auto;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.3);
+  padding: 4px;
+  z-index: 40;
+}
+
+/* report run history (versions of the same module) */
+.history-wrap {
+  position: relative;
+}
+
+.history-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  min-width: 240px;
+  max-height: calc(60 * var(--vh));
+  overflow-y: auto;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.3);
+  padding: 4px;
+  z-index: 40;
+}
+
+.history-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: 5px;
+}
+
+.history-row:hover,
+.history-row.current {
+  background: var(--panel-2);
+}
+
+.history-open {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: none;
+  border: none;
+  padding: 6px 8px;
+  cursor: pointer;
+  text-align: left;
+  /* keep the SHA · date on one line (without it "12 Jul" can break to
+     "12" / "Jul" in a narrow menu) */
+  white-space: nowrap;
+}
+
+.history-row.current .history-open {
+  cursor: default;
+}
+
+.toc-item {
+  display: block;
+  width: 100%;
+  background: none;
+  border: none;
+  border-radius: 5px;
+  padding: 5px 8px;
+  font-size: 12px;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.toc-item:hover {
+  background: var(--panel-2);
+}
+
+.toc-item.lvl-2 {
+  padding-left: 18px;
+  color: var(--muted);
+}
+
+.toc-item.lvl-3 {
+  padding-left: 30px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+/* reviewer note panel — sits under the report header when opened */
+.report-note {
+  margin: 0 0 6px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--accent);
+  border-radius: 8px;
+  background: var(--panel);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.report-note-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  /* line-height:1 so the flex line box hugs the text; otherwise the inherited
+     ~1.55 line-height pads the box and the centered icon reads as sitting low. */
+  line-height: 1;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.report-note-head svg {
+  color: var(--accent);
+}
+.report-note-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: auto;
+  line-height: 1;
+  font: 500 11px var(--mono);
+  color: var(--accent);
+}
+.report-note-input {
+  width: 100%;
+  min-height: 72px;
+  resize: vertical;
+  font: 13px/1.55 var(--sans);
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 8px 10px;
+}
+.report-note-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* in-report find (⌘F); sticks below the header as the body scrolls */
+.find-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  margin: -8px 0 16px;
+  padding: 6px 10px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+/* Wrapper hosts the tooltip: a disabled button's own title never fires in
+   WKWebView, and disabled (no hits) is exactly when the hint is needed. */
+.find-nav-wrap {
+  display: inline-flex;
+}
+.find-nav-wrap .icon-btn:disabled {
+  pointer-events: none;
+}
+
+.find-bar > svg {
+  color: var(--muted);
+  flex: none;
+}
+
+.find-bar input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: none;
+  padding: 2px 0;
+  font: 13px var(--sans);
+}
+
+.find-bar input:focus {
+  outline: none;
+}
+
+.find-count {
+  color: var(--muted);
+  font-size: 11px;
+  min-width: 44px;
+  text-align: right;
+}
+
+/* A Sections jump scrolls its heading to the scroller's top edge (block:
+   start), which is where the sticky find bar sits while ⌘F is open — the
+   chosen heading landed under the bar. scroll-margin keeps it below. */
+.content-body:has(.find-bar) .prose :is(h1, h2, h3) {
+  scroll-margin-top: 48px;
+}
+
+/* find matches via the CSS Custom Highlight API (no DOM mutation) */
+::highlight(find) {
+  background: color-mix(in srgb, var(--accent) 30%, transparent);
+}
+
+::highlight(find-current) {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+/* file:line citations linkified in report prose */
+.cite {
+  font-family: var(--mono);
+  font-size: 0.9em;
+  color: var(--accent);
+  background: none;
+  border: none;
+  padding: 0 1px;
+  cursor: pointer;
+  text-decoration: underline dotted;
+  text-underline-offset: 2px;
+  /* A citation is a button, and a button never breaks across lines — so a long
+     path citation (600px of internal/…/Something.php:12) was the one thing
+     still wider than the column after tables were wrapped. Bounded to the
+     line and allowed to wrap INSIDE the button instead. */
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
+  vertical-align: baseline;
+}
+
+.cite:hover {
+  background: var(--panel-2);
+  border-radius: 3px;
+  text-decoration-style: solid;
+}
+
+/* citations that don't resolve at the report's commit (verified against
+   git show <sha>:<path>): flagged in danger, wavy-underlined. */
+.cite[data-status="missing"],
+.cite[data-status="out_of_range"] {
+  color: var(--danger);
+  text-decoration: underline wavy var(--danger);
+  text-underline-offset: 2px;
+}
+
+/* citations nothing ever checked — the document cited more distinct files than
+   the verification budget spends git on (maxVerifiedFiles). Neither confirmed
+   nor broken, so it must look like neither: muted, no danger treatment. */
+.cite[data-status="unverified"] {
+  color: var(--muted);
+}
+
+/* citation verification summary badge in the report header */
+.cite-badge {
+  font: 600 11px/1 var(--mono);
+  color: var(--fresh);
+  background: color-mix(in srgb, var(--fresh) 14%, transparent);
+  border-radius: 6px;
+  padding: 4px 7px;
+  white-space: nowrap;
+}
+
+.cite-badge.broken {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 15%, transparent);
+}
+
+.cite-badge.muted {
+  color: var(--muted);
+  background: var(--panel-2);
+}
+
+/* a few unresolved citations — noticeable but not alarming (accent, not
+   danger); the .broken treatment kicks in only at a high unresolved ratio */
+.cite-badge.warn {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+/* the badge is a button when there are unresolved citations (click to jump) */
+button.cite-badge {
+  border: 0;
+  cursor: pointer;
+}
+
+button.cite-badge:hover {
+  filter: brightness(1.12);
+}
+
+/* brief ring pulse on the citation jumped-to from the badge */
+@keyframes cite-flash {
+  0% {
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 55%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 3px transparent;
+  }
+}
+
+.cite-flash {
+  animation: cite-flash 1.2s ease;
+  border-radius: 3px;
+}
+
+/* lucide check/alert icons inherit the badge colour (currentColor stroke);
+   nudge them onto the text baseline and space them from the label */
+.cite-badge svg {
+  vertical-align: -2px;
+  margin-right: 5px;
+}
+
+/* embedded-diagram expand affordance (markdown reports) */
+.mermaid-block {
+  position: relative;
+}
+
+/* An embedded diagram's expand control reuses the pan/zoom viewer's own
+   .diagram-controls bar and .icon-btn (Markdown.tsx bakes both classes into the
+   html string), so the two diagram surfaces present ONE control language. The
+   renderers stay separate on purpose — a markdown report can hold many diagrams
+   interleaved with prose, and giving each a 60vh pan/zoom viewport would eat the
+   reading column and put N scroll-catching boxes inside a scrolling pane — but
+   the shared escape hatch to the modal should not look like two different
+   buttons.
+
+   The one deliberate difference is reveal-on-hover: here the control is chrome
+   over a figure in the middle of prose, whereas in a whole-report viewer the
+   controls ARE the surface. :focus-within is what keeps that honest for the
+   keyboard — an opacity:0 button is still tabbable, so without it a keyboard
+   user lands on a focused control they cannot see. */
+.mermaid-block .diagram-controls {
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+
+.mermaid-block:hover .diagram-controls,
+.mermaid-block:focus-within .diagram-controls {
+  opacity: 1;
+}
+
+.mermaid-expand:hover {
+  color: var(--accent);
+}
+
+/* fullscreen pan/zoom modal for an expanded diagram */
+.diagram-overlay {
+  padding: calc(4 * var(--vh)) calc(4 * var(--vw));
+}
+
+.diagram-modal {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  /* Load-bearing. .overlay is `display: grid`, and a grid item's automatic
+     minimum size is min-content — so a diagram wider than the window (c4 is
+     ~3000px) overrides the width/height above and the modal grows to the
+     DIAGRAM's size instead of the viewport's. The viewer then never clips, fit
+     computes against a 3000px viewport so it opens at ~100%, and the close
+     button sits off-screen. Only large diagrams ever showed it, which is why it
+     survived until whole-report diagrams could reach this overlay. */
+  min-width: 0;
+  min-height: 0;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.diagram-modal .diagram-viewer {
+  height: 100%;
+  border: none;
+}
+
+.diagram-modal .diagram-vp {
+  height: 100%;
+}
+
+.diagram-modal-close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 10;
+  background: color-mix(in srgb, var(--panel) 85%, transparent);
+  border: 1px solid var(--line);
+  backdrop-filter: blur(4px);
+}
+
+/* The close button owns the modal's top-right corner and the viewer's control
+   bar defaults to the same 8px inset — inside the modal the bar steps left of
+   the button, or the X paints over the fit control. */
+.diagram-modal .diagram-controls {
+  right: 44px;
+}
+
+.diagram {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 20px;
+  overflow-x: auto;
+}
+
+.diagram svg {
+  max-width: 100%;
+  height: auto;
+}
+
+/* ---- pan/zoom diagram viewer (full mermaid reports) */
+
+.diagram-viewer {
+  position: relative;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.diagram-controls {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  background: color-mix(in srgb, var(--panel) 88%, transparent);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  backdrop-filter: blur(4px);
+}
+
+/* The readout is a button: click for 100%. */
+.diagram-scale {
+  font-size: 10px;
+  color: var(--muted);
+  min-width: 38px;
+  text-align: center;
+  user-select: none;
+  background: none;
+  border: none;
+  padding: 2px 4px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.diagram-scale:hover {
+  color: var(--text);
+  background: var(--panel-2);
+}
+/* Focusable for the keyboard model; the ring is drawn inside the box. */
+.diagram-vp:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.diagram-modal-caption {
+  position: absolute;
+  top: 12px;
+  left: 14px;
+  z-index: 10;
+  max-width: 50%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  background: color-mix(in srgb, var(--panel) 85%, transparent);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 4px 8px;
+  backdrop-filter: blur(4px);
+}
+
+.diagram-vp {
+  height: calc(60 * var(--vh));
+  min-height: 320px;
+  overflow: hidden;
+  border-radius: var(--radius);
+  cursor: grab;
+}
+
+.diagram-vp.panning {
+  cursor: grabbing;
+  user-select: none;
+}
+
+.diagram-content {
+  transform-origin: 0 0;
+  width: max-content;
+  will-change: transform;
+}
+
+/* ---- rendered markdown */
+
+.prose {
+  max-width: none;
+}
+
+.prose h1,
+.prose h2,
+.prose h3 {
+  letter-spacing: -0.01em;
+  margin: 1.4em 0 0.5em;
+}
+
+.prose h1 {
+  font-size: 20px;
+}
+
+.prose h2 {
+  font-size: 16px;
+}
+
+.prose h3 {
+  font-size: 14px;
+}
+
+.prose p,
+.prose li {
+  color: color-mix(in srgb, var(--text) 92%, transparent);
+}
+
+.prose a {
+  color: var(--accent);
+}
+
+.prose code {
+  font: 12.5px var(--mono);
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 1px 5px;
+  /* A long code span WRAPS (env keys, versioned package names, paths), and
+     the default `slice` paints the border only at the run's outer edges — the
+     box hugs the first line while the rest of the text sits outside it. clone
+     gives every wrapped fragment its own full rounded box. -webkit-: the
+     packaged app is WKWebView, which only honors the prefixed form. */
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  /* A single unbroken token (a long path, a URL) must break rather than widen
+     the column: the reading pane clips sideways, so an unbreakable span would
+     simply lose its tail. */
+  overflow-wrap: anywhere;
+}
+
+.prose pre {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 14px;
+  overflow-x: auto;
+}
+
+.prose pre code {
+  background: none;
+  border: none;
+  padding: 0;
+}
+
+/* A wide table scrolls inside its wrapper (baked around every table in
+   Markdown.tsx) rather than widening the column. */
+.prose .table-wrap {
+  overflow-x: auto;
+  margin: 1em 0;
+}
+.prose .table-wrap > table {
+  margin: 0;
+}
+.prose table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 13px;
+}
+/* Agent-authored images: bounded to the column, never a horizontal escape. */
+.prose img {
+  max-width: 100%;
+  height: auto;
+}
+
+.prose th,
+.prose td {
+  border: 1px solid var(--line);
+  padding: 6px 10px;
+  text-align: left;
+  vertical-align: top;
+}
+
+.prose th {
+  background: var(--panel-2);
+  font: 600 11px var(--mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.prose blockquote {
+  margin: 1em 0;
+  padding: 2px 14px;
+  border-left: 3px solid var(--accent);
+  color: var(--muted);
+}
+
+.prose .mermaid {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 16px;
+  margin: 1em 0;
+  overflow-x: auto;
+}
+
+/* A json-kind report: the same box .prose pre gets, and lines WRAP — a long
+   string value would otherwise run 4000px wide into a pane that clips
+   sideways (measured), losing its tail. */
+pre.json {
+  font-size: 12.5px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 14px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+
+/* ---- quality floor */
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--accent) 30%, transparent);
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--line);
+  border-radius: 5px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* ---- published reports (committed in the repo, not generated here)
+   Styled to read as a distinct KIND of thing, not a variant of a local report:
+   the badge and the muted sub-line say "this came from the repo" at a glance,
+   because the one mistake that matters here is mistaking a teammate's file for
+   something this app generated and verified. */
+
+.pub-section .cat-title {
+  color: var(--muted);
+}
+
+.pub-row {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  background: none;
+  border: none;
+  border-radius: 5px;
+  padding: 6px 8px;
+  text-align: left;
+  min-width: 0;
+  cursor: pointer;
+}
+
+.pub-row-wrap {
+  display: block;
+}
+.pub-row:disabled {
+  pointer-events: none; /* the wrapper's title explains why */
+  opacity: 0.6;
+}
+.pub-row:hover:not(.active) {
+  background: var(--panel-2);
+}
+
+.pub-row.active {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+.rlist-sub {
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Title + from-the-repo pill as ONE flex item, so .report-head keeps exactly
+   two children (title left, actions right) and its space-between puts the
+   action cluster on the title line — the same shape ReportView's header has. */
+.pub-title {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 10px;
+  min-width: 0;
+}
+
+.pub-title h1 {
+  margin: 0;
+}
+
+/* Deliberately not accent-coloured: the accent marks things we generated. */
+.pub-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  font-size: 11px;
+  color: var(--muted);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 1px 7px 1px 6px;
+}
+
+/* Staleness and provenance-unknown markers in the published header. */
+/* The published doc's provenance row: path · module · commit · date ·
+   staleness · citation chip. Mirrors .report-provenance (the report header's
+   equivalent) rather than inventing a second look — same separator, same gap,
+   same muted treatment — because the two rows carry the same KIND of
+   information and a reader moving between the panes shouldn't have to re-learn
+   it. Without the flex/gap/separator rules the spans lay out inline with no gap
+   at all and run together as one string. */
+.published-pane .report-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 6px 0 20px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.published-pane .report-meta > *:not(:last-child)::after {
+  content: "·";
+  margin-left: 8px;
+  color: var(--muted);
+  opacity: 0.55;
+}
+
+.published-pane .report-meta .warn {
+  color: var(--danger);
+}
+
+/* --- module / report provenance badges (moduleOrigin.ts) ---------------------
+   Which layer a module spec came from. A repository can commit
+   .clew/modules/<id>.toml under a built-in's own id and name, so these chips are
+   the only thing distinguishing a shipped module (and a report generated from
+   one) from a replacement that arrived with the clone. The .warn variant is
+   reserved for exactly that substitution — a repo's own NEW module, and the
+   user's own ~/.clew/modules specs, get the neutral treatment. Colour matches
+   .cite-badge so provenance and citation trust read as one family. */
+.mod-origin,
+.origin-badge {
+  flex: none;
+  font: 600 10px/1 var(--mono);
+  letter-spacing: 0.02em;
+  color: var(--muted);
+  background: var(--panel-2);
+  border-radius: 5px;
+  padding: 3px 5px;
+  white-space: nowrap;
+  cursor: help;
+}
+
+/* Beside the module name on its row, so the cap matters: the longest label
+   ("custom · replaces built-in") ellipsises ITSELF — its title has the full
+   text — rather than squeezing the name out of a narrow sidebar. */
+.mod-line .mod-origin {
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.origin-badge {
+  font-size: 11px;
+  padding: 4px 7px;
+  border-radius: 6px;
+}
+
+.mod-origin.warn,
+.origin-badge.warn {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+
+/* The ref-sentinel hint in a params form: one block under the fields, quiet,
+   with the sentinels themselves in code face so they read as typeable. */
+.param-hint {
+  margin: 2px 0 10px;
+  line-height: 1.5;
+}
+
+.param-hint code {
+  font-size: 11px;
+}
+
+/* ---- custom module validation (ModuleCheckDialog) */
+.mcheck-summary {
+  margin: 0 0 8px;
+}
+.mcheck-error {
+  margin-bottom: 8px;
+}
+.mcheck-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-right: 16px; /* the Settings panel's gutter between content and scrollbar */
+}
+.mcheck-row {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+.mcheck-row.bad {
+  border-color: color-mix(in srgb, var(--danger) 45%, var(--line));
+}
+.mcheck-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.mcheck-file {
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mcheck-id {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* The palette's tokens, not fallbacks to fixed colours: a hard-coded green
+   here was the same in light and dark and matched nothing else. */
+.mcheck-ok {
+  color: var(--fresh);
+  flex: none;
+}
+.mcheck-bad {
+  color: var(--danger);
+  flex: none;
+}
+.mcheck-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 6px;
+  font-size: 12px;
+  line-height: 1.45;
+}
+.mcheck-item svg {
+  flex: none;
+  margin-top: 3px;
+}
+.mcheck-problem {
+  color: var(--text);
+}
+
+/* Reports-tab pin: a hover control beside the delete one, and a mark in the
+   title of a pinned row. */
+.rlist-pin {
+  position: absolute;
+  top: 50%;
+  right: 30px;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+  border: none;
+  border-radius: 5px;
+  background: none;
+  color: var(--muted);
+  opacity: 0;
+  cursor: pointer;
+  transition: opacity 0.1s ease;
+}
+.rlist-row-wrap:hover .rlist-pin,
+.rlist-pin:focus-visible {
+  opacity: 1;
+}
+.rlist-pin:hover {
+  color: var(--text);
+}
+.rlist-pin-mark {
+  color: var(--accent);
+  flex: none;
+  margin-right: 4px;
+  vertical-align: -1px;
+}
+
+/* Reports-tab publish mark: a copy of this report exists in the repo's
+   .clew/reports. Accent when it names this run's commit; muted when it names
+   another commit or its header could not be read (the tooltip states which). */
+.published-mark {
+  display: inline-flex;
+  align-items: center;
+  color: var(--accent);
+  flex: none;
+  vertical-align: middle;
+}
+.published-mark.differs,
+.published-mark.unknown {
+  color: var(--muted);
+}
+
+/* Staleness banner dismiss: pushed to the far right so the message, hint and
+   "What changed?" keep their positions whether or not it is present. */
+.banner .banner-dismiss {
+  margin-left: auto;
+  flex: none;
+}
+/* ...unless an action button precedes it: then the action (via `.banner
+   button`'s auto margin) is what claims the free space, and this rule must
+   stand down — two auto margins split the slack and left "What changed?"
+   floating mid-row instead of beside the dismiss at the right edge. The
+   selector outranks `.banner .banner-dismiss` above on purpose. */
+.banner > .primary + .banner-dismiss {
+  margin-left: 0;
+}
+
+/* ---- usage & spend (UsageDialog) */
+.usage-dialog {
+  width: min(820px, calc(92 * var(--vw))); /* after .prompt-dialog, which it composes with */
+}
+.usage-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding-right: 16px; /* the Settings panel's gutter between content and scrollbar */
+}
+.usage-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 10px;
+}
+.usage-card {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.usage-card-title {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.usage-card-main {
+  font-size: 20px;
+}
+/* Section titles match the Settings/Help headings (.dialog-heading's face). */
+.usage-section h3 {
+  margin: 0 0 10px;
+  font: 600 14px/1.3 var(--sans);
+  color: var(--text);
+}
+.usage-note {
+  margin: -4px 0 10px;
+}
+/* The ledger tables (shared with Run history): body text size, rows tall
+   enough to scan, and a header set as small caps labels with a heavier rule
+   beneath so it reads as a header rather than a first row. */
+.usage-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.usage-table th,
+.usage-table td {
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: middle;
+}
+.usage-table th {
+  padding-top: 4px;
+  padding-bottom: 8px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  border-bottom-color: color-mix(in srgb, var(--muted) 45%, var(--line));
+}
+.usage-table tbody tr:last-child td {
+  border-bottom-color: transparent;
+}
+.usage-table .num {
+  text-align: right;
+  white-space: nowrap;
+}
+.usage-key {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 380px;
+}
+/* Settings → Runs: a heading per group of fields (Limits / Spend / Notifications). */
+.settings-section {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+/* Settings → Tools: what auto-detection actually found under each path field. */
+/* Labelled rows in Settings → Tools (Detected, Diagnostics): a fixed label
+   column, then a detail column of short lines — a mono path, a muted note and,
+   where there is one, the row's action. Rows are separated by a hairline so
+   two entries never read as one paragraph. */
+.set-kv {
+  display: grid;
+  grid-template-columns: 140px minmax(0, 1fr);
+  gap: 2px 12px;
+  align-items: baseline;
+  padding: 8px 0;
+}
+.set-kv + .set-kv {
+  border-top: 1px solid var(--line);
+}
+.set-kv-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.set-kv-mono {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.set-kv-action {
+  margin-top: 6px;
+}
+/* A text field in the detail column fills it (Paths, Models); a number keeps
+   an input's width (Runs), a checkbox its own size; the note sits below. */
+.set-kv-detail input {
+  width: 100%;
+  box-sizing: border-box;
+}
+.set-kv-detail input.set-num {
+  width: 140px;
+}
+.set-kv-detail input.set-check-box {
+  width: 16px; /* outranks `.set-kv-detail input`'s 100% */
+  height: 16px;
+  margin: 2px 0 0;
+}
+.set-kv-detail input + .muted,
+.set-kv-detail .select-wrap + .muted {
+  margin-top: 3px;
+  line-height: 1.45;
+}
+.set-kv-detail .select-wrap {
+  width: 220px;
+}
+/* Usage & spend: the destructive action sits alone at the end, right-aligned,
+   away from the read-only tables above it. The wrapper span carries the
+   tooltip because a disabled button fires no hover events in WKWebView. */
+.usage-actions {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 4px;
+}
+.usage-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.usage-actions button:disabled {
+  pointer-events: none;
+}
+
+/* The error boundary's fallback (main.tsx): plain, centred, no dependencies on
+   the shell's layout, which is what just failed. */
+.crash {
+  max-width: 560px;
+  margin: calc(15 * var(--vh)) auto;
+  padding: 0 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.crash h1 {
+  font-size: 18px;
+  margin: 0;
+}
+.crash-detail {
+  margin: 0;
+  padding: 10px 12px;
+  font-size: 12px;
+  white-space: pre-wrap;
+  word-break: break-word;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  max-height: calc(40 * var(--vh));
+  overflow: auto;
+}
+.crash button {
+  align-self: flex-start;
+}
+/* The document pane's own boundary (components/DocumentBoundary.tsx): the
+   shell around it stays up, so this is a compact notice inside the scroller
+   (or the Q&A dock), not a crash page. Reuses .crash-detail for the reason. */
+.doc-error {
+  max-width: 560px;
+  margin: 32px auto;
+  padding: 0 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.doc-error p {
+  margin: 0;
+}
+.doc-error button {
+  align-self: flex-start;
+}
+
+/* ---- dry run + run history */
+
+/* Module card: the newest recorded run of this module did not finish and no
+   newer report exists (runHistory.ts). A marker, not a badge — the tooltip
+   carries the outcome and error; Run history has the rest. */
+.mod-failed {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  color: var(--danger);
+}
+
+/* Both compose with .prompt-dialog (760px) and are declared after it, so this
+   width wins on source order. (One class against a two-class
+   .dialog.prompt-dialog loses on specificity and renders at 760px — the base
+   and every variant stay single-class for that reason.) */
+.dry-dialog,
+.runs-dialog {
+  width: min(1000px, calc(94 * var(--vw)));
+}
+
+/* Label / value facts above a prompt (View prompt, Dry run): the mono the
+   provenance rows use, tight so the prompt below keeps the space. */
+.fact-list {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 3px 14px;
+  margin: 0 0 10px;
+}
+.fact-list dt {
+  color: var(--muted);
+}
+.fact-list dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.fact-list .warn {
+  color: var(--danger);
+}
+/* An inline control in a value cell (the dry run's agent picker) reads as
+   part of the text line: the row's own font and line height, a hairline
+   box only a few pixels wider than the label, so the Agent row keeps the
+   height of every other fact row. */
+.fact-list dd .select-wrap {
+  display: inline-flex;
+  vertical-align: baseline;
+  margin-right: 6px;
+}
+.fact-list dd .select-trigger {
+  width: auto;
+  font: inherit;
+  line-height: inherit;
+  gap: 4px;
+  padding: 0 4px 0 6px;
+  border-radius: 4px;
+}
+.fact-list dd .select-chevron {
+  width: 11px;
+  height: 11px;
+}
+.dry-system {
+  margin: 0 0 8px;
+}
+.dry-system summary {
+  cursor: pointer;
+}
+.dry-system-pre {
+  flex: none;
+  max-height: calc(28 * var(--vh));
+  margin-top: 6px;
+}
+.dry-actions {
+  margin-top: 10px;
+  justify-content: flex-end;
+}
+/* Icon + label buttons: the icon sits on the text's centre line. */
+.dry-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.runs-scope {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.runs-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding-right: 16px; /* same gutter as the Settings panel */
+}
+.runs-table td.nowrap {
+  white-space: nowrap;
+}
+.run-outcome {
+  font-weight: 600;
+}
+.run-outcome.done {
+  color: var(--muted);
+  font-weight: 400;
+}
+.run-outcome.failed,
+.run-outcome.timed_out {
+  color: var(--danger);
+}
+.run-outcome.canceled {
+  color: var(--muted);
+  font-style: italic;
+}
+/* The error under the outcome: a wrapping second line, not a 34-character
+   fragment — the cause is what the row is for. The full text stays on the
+   row's tooltip. */
+.run-error {
+  display: block;
+  max-width: 40ch;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.runs-filter {
+  flex: 1 1 160px;
+  min-width: 0;
+  max-width: 260px;
+  font-size: 12px;
+  padding: 4px 8px;
+}
+
+/* Activity lines restored from a previous session: present, but visibly
+   history — their clock readings belong to another launch. 0.75 keeps them
+   dimmer than the live lines at ~3.5:1 (0.6 was ~2.7:1 and hard to read);
+   the full text is on each line's tooltip either way. */
+.log-line.restored {
+  opacity: 0.75;
+}
+
+/* "experimental" beside an agent id (experimental.ts): a quiet tag, not a
+   warning colour — it qualifies, it does not alarm. */
+.experimental-tag {
+  margin-left: 6px;
+  font: 600 9px/1 var(--mono);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--muted);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 2px 6px;
+  vertical-align: middle;
+}
+.about-experimental {
+  margin-top: 10px;
+}
+
+/* ---- "Run with…" agent picker */
+.generatewith-dialog {
+  width: min(420px, calc(92 * var(--vw)));
+}
+.generatewith-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.generatewith-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+.generatewith-row:hover,
+.generatewith-row:focus-visible {
+  border-color: var(--accent);
+}
+/* The agent's name over what it would run (its pinned model, or "CLI not
+   found"); the "default" tag is its own style, not the provenance badge —
+   two unrelated facts should not look alike. */
+.generatewith-agent {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  text-align: left;
+  min-width: 0;
+}
+.generatewith-row:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.generatewith-default {
+  margin-left: auto;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 2px 6px;
+}
+
+/* Settings → Appearance → Costs: a checkbox and its label on one line. */
+.set-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+/* Prev / "1–25 of 300" / Next under a paged table (Pager.tsx). Same row height
+   as the table's rows so it reads as the table's last line, not a footer. */
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px 0;
+}
+.pager button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* Shortcuts tab: one section per group (Navigate / Read / App), the same
+   heading face as the Guide's steps, a little air between sections. */
+.shortcut-group + .shortcut-group {
+  margin-top: 18px;
+}
+.shortcut-group .dialog-heading {
+  margin: 0 0 4px;
+}
+
+/* The one-line reminder above Save while the shared draft is dirty. */
+.set-save-note {
+  margin: 0 0 -4px;
+}
+
+/* The dry run's Agent row in a single-agent build: plain text where the
+   picker would be, with the picker's own gap before "· model". */
+.dry-agent-name {
+  margin-right: 6px;
+}
+
+/* Custom modules dialog: the per-row Open sits at the row's right edge; the
+   after-a-fix note reads as one line under the summary. */
+.mcheck-open {
+  margin-left: auto;
+}
+.mcheck-note-line {
+  margin: 0 0 8px;
+}
+.mcheck-note-line .link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* The inputs form's required marker beside a field's label. */
+.field .req {
+  color: var(--danger);
+}
+
+/* The file picker: as wide as the prompt dialogs, so repository paths show
+   whole instead of ellipsised at the default dialog width. */
+.filepick-dialog {
+  width: min(760px, calc(92 * var(--vw)));
+}
+
+/* Handbook rows: commit · age (· predates HEAD) between the title and the
+   category — the sidebar row's facts, so a stale section can be left out. */
+.hbd-meta {
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.hbd-stale {
+  color: var(--accent);
+}
+.hbd-busy {
+  margin: 8px 0 0;
+}
+
+/* Review a branch: the range line under the pickers. */
+.review-range {
+  margin: 0 0 4px;
+}

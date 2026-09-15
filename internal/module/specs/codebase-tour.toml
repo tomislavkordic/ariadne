@@ -1,0 +1,21 @@
+id = "codebase-tour"
+name = "Codebase tour"
+description = "Entry points, the ten files that matter, and a suggested reading order — the whiteboard walkthrough."
+kind = "markdown"
+category = "Start here"
+weight = 2
+enabled = true
+
+prompt = '''
+Give a guided tour of {{.ProjectName}} for a developer who starts contributing this week.
+
+1. **Entry points** — where execution starts (main functions, servers, handlers, CLI commands), with paths.
+2. **The files that matter** — the ~10 files carrying the core logic. For each: path, one sentence on its role, one sentence on why it earns a spot.
+3. **Reading order** — a numbered path through the code that builds understanding fastest, and what to look for at each stop.
+4. **One trace, written out** — pick one real request/invocation and show its end-to-end path as a compact hop list, file:line at every hop. A library with no single entry point: trace its most representative public API call from caller to result instead. This is the section readers keep. The key-flow module does this in depth for a named flow; keep this trace short.
+5. **Traps** — non-obvious conventions, indirection, or code generation a newcomer will trip over.
+
+Trace the invocation before choosing the files — the trace is evidence for your picks. Do not pad the list — if only six files matter, list six.
+
+Every trap must point at the code that demonstrates it — a file path (file:line where a line makes it concrete), never a general caution; a trap you cannot point at is dropped. If the repository is too small to fill a section, say so in one sentence and let the report run short — trimmed, never padded.
+'''

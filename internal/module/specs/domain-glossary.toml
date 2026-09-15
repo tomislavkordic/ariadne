@@ -1,0 +1,19 @@
+id = "domain-glossary"
+name = "Domain glossary"
+description = "The business vocabulary of the codebase: what each domain term means, where it lives, and which terms are overloaded."
+kind = "markdown"
+category = "Concepts"
+weight = 1
+enabled = true
+
+prompt = '''
+Build a domain glossary for {{.ProjectName}} — the vocabulary a newcomer must speak before code reviews make sense.
+
+Mine it from real sources: entity and model definitions, database schemas, API resource names, module names, and doc comments. Prefer the terms the code itself uses.
+
+1. **Glossary** — table: term, meaning in this system (one or two sentences), where it lives (the defining type as file:line, so the entry is clickable), related terms. Ground each meaning in this repo: if the meaning is not readable from the cited definition alone, also cite the usage site that shows it. A meaning that would be true of any project in this domain is padding wearing domain clothes — say what the term means HERE, or drop the entry.
+2. **Overloaded terms** — words used with more than one meaning (e.g. "account" as billing entity vs login identity), with each meaning and location.
+3. **Synonyms & drift** — different names for the same concept across layers (DB column vs API field vs UI label), with the site on each layer. If a section has nothing real to report — no overloaded terms, no drift — say so plainly rather than manufacturing entries.
+
+15-30 terms, and past 30 fold or drop: depth beats breadth, and every term costs a grounding. Fewer is right if the domain is thin; never pad with generic programming vocabulary to hit the range.
+'''

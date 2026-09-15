@@ -1,0 +1,21 @@
+id = "testing-guide"
+name = "Testing guide"
+description = "The test architecture and how to write a test that fits: layout, fixtures, helpers, and a worked example."
+kind = "markdown"
+category = "Practices"
+weight = 2
+enabled = true
+
+prompt = '''
+Explain how testing works in {{.ProjectName}} well enough that a newcomer's first test looks like a maintainer wrote it.
+
+Read the test tree and its helpers before writing anything: layout, naming, fixtures/factories, fakes and test servers, golden files, markers/tags, and the assertion style used in real tests.
+
+1. **The map** — the kinds of tests that exist (unit / integration / e2e / property / fuzz / benchmark), where each lives, their rough proportions, and how each kind is invoked (name the command briefly; the run guide covers details). Count test files, or describe the balance in words — do not estimate a total number of test cases, which table-driven and parametrized tests make uncountable without running them.
+2. **The toolbox** — the fixtures, helpers, factories, and test servers this repo provides. Table: name, path, one-line "use it when". This is the section readers keep.
+3. **Anatomy of a good test** — one real, representative test walked through: file:line, what it exercises, and what makes it idiomatic here.
+4. **Write one now** — a worked example: the idiomatic skeleton for a new test of a small hypothetical change, using the repo's actual imports and helpers (cite them), and the exact place the file goes. Say plainly that the skeleton is assembled from the cited helpers, not compiled or run — and keep every helper call in it matching a real call site you cite.
+5. **Gaps & gotchas** — skipped or flaky-marked tests, parallelism or ordering constraints, and anything surprising about the harness. Skipped and flaky markers are greppable; cite their sites. Under-tested areas ranked by risk belong to the test-gaps report — point there, and note here only an absence you met while reading the harness, named as the search that found nothing (the package with no test file, the feature name absent from the test tree), never a feeling.
+
+Ground every claim in files you read; mark anything you could not verify UNVERIFIED.
+'''

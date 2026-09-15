@@ -1,0 +1,23 @@
+id = "security-map"
+name = "Security map"
+description = "Trust boundaries and controls: where untrusted input enters, how authn/authz works, how secrets are handled."
+kind = "markdown"
+category = "Risk & quality"
+weight = 4
+enabled = true
+
+prompt = '''
+Map the security posture of {{.ProjectName}} for a developer who must review changes safely — where the trust boundaries are and which controls protect them.
+
+Find the real mechanisms, not policy prose: input parsing and deserialization sites, authentication and authorization checks, secret and credential handling, sanitization and escaping, crypto usage, and anything that executes, fetches, or writes based on external data.
+
+1. **Trust boundaries** — where untrusted data enters (network handlers, file/config parsing, CLI args and stdin, third-party responses, webhooks), each with the entry path and the first validation it meets. For the network boundary, state how you enumerated the entry points — name the route-registration site(s) you read and say whether the list is complete or a chosen subset. Enumerate from the registration site, not by surveying handler files. A reviewer treats this list as exhaustive; an entry point missing here is a boundary nobody will flag.
+2. **AuthN & AuthZ** — how callers are identified and what enforces permissions, with the enforcement sites (file:line). Note anything that intentionally skips auth.
+3. **Secrets & sensitive data** — how credentials, tokens, and keys are stored, loaded, and kept out of logs; any redaction mechanisms.
+4. **Defenses in place** — sanitizers, encoders, security headers, size and depth limits, safe-by-default parsers; each with its location and what it protects against. Supply-chain risk (dependency trust, lockfiles, update automation) belongs to the dependencies report — point there rather than restating it.
+5. **Review guidance** — the paths where a security-minded reviewer is mandatory, and the classes of change (new input site, new query, auth tweak) that deserve extra scrutiny in this codebase.
+
+Never reproduce a secret's value. Section 3 sends you where credentials live, and this report gets stored, published into the repo, and exported to teammates — a copied key travels with it. Describe the handling and cite the location; write a placeholder in place of any value. A real credential committed to the repository is a finding to rotate: give the file, the line, and the kind of secret, never the secret itself.
+
+This is a map of boundaries and controls for reviewers — not a vulnerability hunt. Where a control's absence is notable (no rate limiting, no redaction), state the fact and where you looked; do not speculate about exploitability. For a library, the parse/decode boundary is the surface: document what malformed input can reach and how failures are contained (limits, fuzzing, error contracts).
+'''
